@@ -204,7 +204,7 @@ describe('recall', () => {
     const folded = recallObservation({ observation_id: reference.id, query: 'LINE 1000: VALUE' }, { lookup, artifacts })
     expect(folded).toMatchObject({ ok: true, text: expect.stringContaining('line 1000: value 7000') })
     const whole = recallObservation({ observation_id: reference.id, query: 'KeyError' }, { lookup, artifacts, windowBytes: 1_000_000 })
-    expect(whole).toEqual({ ok: true, text: big, complete: true })
+    expect(whole).toEqual({ ok: true, text: big, complete: true, id: reference.id })
   })
 
   it('reads a large result around a line number', () => {

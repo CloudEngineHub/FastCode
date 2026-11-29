@@ -42,11 +42,12 @@ const RECALL_PARAMETERS = {
   type: 'object',
   properties: {
     observation_id: { type: 'string', description: 'Such as o-1a2b3c4d5e6f.' },
+    command: { type: 'string', description: 'Or: a command run here, exactly as run.' },
     query: { type: 'string', description: 'An exact string it contains: read around its first match.' },
     line: { type: 'integer', minimum: 1, description: 'A 1-based line to read around.' },
     original: { type: 'boolean', description: 'For a catalog entry marked original: the output before TokenWise shortened it.' },
   },
-  required: ['observation_id'],
+  required: [],
   additionalProperties: false,
 } as unknown as TSchema
 
@@ -109,7 +110,8 @@ export function branchReferences(entries: readonly SessionEntry[]): Map<string, 
   return found
 }
 
-export function registerLightShadow(pi: ExtensionAPI, options: PiShadowOptions): void {
+/** `activate`: declare the recall tool to the model (an output was shortened, or a checkpoint lists something). */
+export function registerLightShadow(pi: ExtensionAPI, options: PiShadowOptions): { activate: () => void } {
   const summarize = options.summarize ?? compact
   const time = () => (options.now?.() ?? new Date()).toISOString()
   const append = (record: JournalRecord) => {
@@ -128,17 +130,18 @@ export function registerLightShadow(pi: ExtensionAPI, options: PiShadowOptions):
     description: RECALL_TOOL_DESCRIPTION,
     promptSnippet: RECALL_PROMPT_SNIPPET,
     parameters: RECALL_PARAMETERS,
-    // Declared to the model only once a checkpoint lists something to recall.
+    // Declared to the model only once there is something to recall: an output Economy shortened, or a checkpoint's list.
     defaultActive: false,
     async execute(toolCallId, params, _signal, _onUpdate, ctx) {
-      const args = params as { observation_id?: unknown; query?: unknown; line?: unknown; original?: unknown }
+      const args = params as { observation_id?: unknown; command?: unknown; query?: unknown; line?: unknown; original?: unknown }
       const references = branchReferences(ctx.sessionManager.getBranch())
       const sessionId = options.sessionId(ctx)
       let journal: Map<string, ShadowReference> | undefined
       // Outputs Economy shortened are reachable by the ID its hint names, before any compaction.
       const lookup = (id: string) => references.get(id) ?? (sessionId ? (journal ??= recallIndex(options.read(sessionId))).get(id) : undefined)
-      const result = recallObservation(args, { lookup, artifacts: options.artifacts })
-      const id = typeof args.observation_id === 'string' ? args.observation_id.trim() : ''
+      const result = recallObservation(args, { lookup, artifacts: options.artifacts,
+        keys: () => sessionId ? (journal ??= recallIndex(options.read(sessionId))).keys() : [] })
+      const id = (result.ok ? result.id : undefined) ?? (typeof args.observation_id === 'string' ? args.observation_id.trim() : '')
       const text = renderRecall(id, result)
       append({ schemaVersion: 1, type: 'shadow/recall', time: time(), host: options.host, sessionId: options.sessionId(ctx), callId: toolCallId,
         id, original: args.original === true, outcome: !result.ok ? 'failed' : result.complete ? 'returned' : 'window', bytes: Buffer.byteLength(text) })
@@ -148,7 +151,10 @@ export function registerLightShadow(pi: ExtensionAPI, options: PiShadowOptions):
 
   pi.on('session_start', (_event, ctx) => {
     if (options.mode(ctx) !== 'apply') return
+    const sessionId = options.sessionId(ctx)
     if (branchReferences(ctx.sessionManager.getBranch()).size > 0) activate()
+    // A conversation resumed after Economy shortened an output in it.
+    else if (sessionId && [...recallIndex(options.read(sessionId)).keys()].some(key => key.startsWith('command:'))) activate()
   })
 
   pi.on('session_before_compact', async (event, ctx) => {
@@ -230,4 +236,5 @@ export function registerLightShadow(pi: ExtensionAPI, options: PiShadowOptions):
       return undefined
     }
   })
+  return { activate }
 }

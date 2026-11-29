@@ -104,8 +104,16 @@ describe('Economy copy provenance', () => {
       expect(classifyMiss('source venv/bin/activate && pytest -v')).toBe('output-format-unrecognized')
       expect(classifyMiss('source venv/bin/activate && ./run.sh')).toBe('command-not-covered')
       expect(classifyMiss('source venv/bin/activate; pytest -v')).toBe('unsupported-shell-syntax')
-      // Options given through the environment are not in argv: `-s` there means live output.
-      for (const command of ['export PYTEST_ADDOPTS=-s && pytest -v test/test_output.py', 'PYTEST_ADDOPTS="-s" pytest -v test/test_output.py']) {
+      // Options given through the environment are read where the command writes them out.
+      for (const command of ["PYTHONDONTWRITEBYTECODE=1 PYTEST_ADDOPTS='-p no:cacheprovider' pytest -v test/test_output.py",
+        'export PYTEST_ADDOPTS="-x --tb=short" && pytest -v test/test_output.py', 'PYTEST_ADDOPTS= pytest -v test/test_output.py']) {
+        expect(projectStaticFilter({ command, stdout, exitCode: 0 }), command).toEqual(alone)
+      }
+      // `-s` there means live output; a value not written out could hold it.
+      for (const command of ['export PYTEST_ADDOPTS=-s && pytest -v test/test_output.py', 'PYTEST_ADDOPTS="-s" pytest -v test/test_output.py',
+        "PYTEST_ADDOPTS='-p no:cacheprovider -vs' pytest -v test/test_output.py", 'PYTEST_ADDOPTS=--capture=no pytest -v test/test_output.py',
+        'PYTEST_ADDOPTS="$OPTS" pytest -v test/test_output.py', '"PYTEST_ADDOPTS=-x" pytest -v test/test_output.py',
+        "PYTEST_ADDOPTS='-x'\"-s\" pytest -v test/test_output.py"]) {
         expect(projectStaticFilter({ command, stdout, exitCode: 0 }), command).toBeUndefined()
       }
     })

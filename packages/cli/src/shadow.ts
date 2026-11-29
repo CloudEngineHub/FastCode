@@ -134,6 +134,8 @@ export async function shadow(sub: string | undefined): Promise<number> {
 
 export interface RecallOptions {
   readonly id: string | undefined
+  /** Instead of an ID: a command whose output TokenWise shortened. */
+  readonly command?: string
   readonly query?: string
   readonly line?: string
   readonly original?: boolean
@@ -147,7 +149,7 @@ export function recall(options: RecallOptions): number {
   const context = cliContext()
   const writable = context.writable()
   const result = recallFromJournal({
-    observation_id: options.id, ...options.query === undefined ? {} : { query: options.query },
+    observation_id: options.id, ...options.command === undefined ? {} : { command: options.command }, ...options.query === undefined ? {} : { query: options.query },
     ...options.line === undefined ? {} : { line: options.line }, ...options.original ? { original: true } : {},
   }, {
     // Without --host (an agent's shell ran it), the recall is journaled with the conversation it came from.

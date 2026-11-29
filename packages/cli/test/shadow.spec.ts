@@ -81,7 +81,7 @@ describe('tokenwise mcp', () => {
     const replies = tokenwise(['mcp', '--host', 'codex'], home, input).out.trim().split('\n').map(line => JSON.parse(line))
     expect(replies.map(reply => reply.id)).toEqual([1, 2, 3, 4, 5])
     expect(replies[0].result).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'tokenwise' }, capabilities: { tools: {} } })
-    expect(replies[1].result.tools[0]).toMatchObject({ name: 'tokenwise_recall', inputSchema: { required: ['observation_id'] } })
+    expect(replies[1].result.tools[0]).toMatchObject({ name: 'tokenwise_recall', inputSchema: { required: [] } })
     expect(replies[2].result).toMatchObject({ isError: false })
     expect(replies[2].result.content[0].text).toContain(`row 42: checksum ${(42 * 7919) % 10007}`)
     expect(replies[3].result.isError).toBe(true)

@@ -17,7 +17,7 @@ import { sha256 } from '@tokenwise/core'
 import {
   cancelEvolution, collectSubagents, describeToolCall, formatTokens, isPrepared, EconomyEngine, LEARNER_INSTRUCTION, markSavingsTold, nodeBinary,
   normalizeShellCommand, onPath, outcomeSentence, readEvolveStatus, recordSubagent, refreshScan, startEvolution, summarizeEconomy, summarizeShadow,
-  repeatReadCandidate, savedCard, takeAnnouncement, untoldSavings, adoptionNews, switchedOffNow, switchedOffPhrase, switchedOffPronoun, takeSwitchedOff,
+  readOnce, repeatReadCandidate, savedCard, takeAnnouncement, untoldSavings, adoptionNews, switchedOffNow, switchedOffPhrase, switchedOffPronoun, takeSwitchedOff,
 } from '@tokenwise/mechanisms'
 import type { BackgroundOptions, EvolveStatus, Prepared } from '@tokenwise/mechanisms'
 import { HOST_PROFILES, V0_2_SPECS, negotiate, shownTokens } from '@tokenwise/protocol'
@@ -296,7 +296,7 @@ export function createTokenWiseExtension(options: TokenWisePiOptions = {}) {
       watchTimer = undefined
     })
 
-    registerLightShadow(pi, {
+    const shadow = registerLightShadow(pi, {
       host: HOST, journal, artifacts,
       mode: ctx => current(ctx).shadow,
       sessionId: ctx => current(ctx).sessionId,
@@ -343,17 +343,15 @@ export function createTokenWiseExtension(options: TokenWisePiOptions = {}) {
     })
 
     // Reads, decided anew for every request on the list pi is about to send (./repeat.ts): a repeat of a read still in
-    // that list goes as a note. Each read is journaled once, the first time it is sent.
-    const journaledReads = new Set<string>()
+    // that list goes as a note. Each read is journaled once, the first time it is sent (in this process or before).
+    const fresh = readOnce(sessionId => readJournals(readDirs, { host: HOST, sessionId }))
     pi.on('context_with_system', (event, ctx) => {
       try {
         const session = current(ctx)
         if (!session.engine || session.negotiated.find(item => item.mechanism === 'economy')?.mode !== 'apply') return undefined
         const { messages, reads } = collapseRepeatReads(event.messages)
         for (const read of reads) {
-          if (journaledReads.has(read.callId)) continue
-          journaledReads.add(read.callId)
-          if (journaledReads.size > 4096) journaledReads.delete(journaledReads.values().next().value!)
+          if (!fresh(session.sessionId ?? null, read.callId)) continue
           const what = (read.input as { path: string }).path
           session.engine.process({ sessionId: session.sessionId, callId: read.callId, tool: 'read', command: describeToolCall('read', read.input),
             native: { rendered: read.output, projection: read.collapsed ? repeatReadCandidate(read.output, what) : undefined } })
@@ -386,6 +384,8 @@ export function createTokenWiseExtension(options: TokenWisePiOptions = {}) {
         drafts.push({ type: 'context_edit' as const, targetId, replacement: { content: [{ type: 'text' as const, text: committed.text }] } })
         session.projected++
         session.savedTokens += Math.max(0, shownTokens(HOST, prepared.record.raw!) - prepared.record.projected!.tokens)
+        // Its original can be read by its command from now on.
+        if (session.shadow !== 'off' && prepared.record.raw?.stored) shadow.activate()
       }
       if (drafts.length === 0) return
       showStatus(ctx, session)

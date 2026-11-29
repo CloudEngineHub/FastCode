@@ -90,11 +90,12 @@ export function apply(ctx: HostContext, config: Config): void {
         type: 'object',
         properties: {
           observation_id: { type: 'string', description: 'Such as o-1a2b3c4d5e6f.' },
+          command: { type: 'string', description: 'Or: a command run here, exactly as run.' },
           query: { type: 'string', description: 'An exact string it contains: read around its first match.' },
           line: { type: 'integer', minimum: 1, description: 'A 1-based line to read around.' },
           original: { type: 'boolean', description: 'For a catalog entry marked original: the output before TokenWise shortened it.' },
         },
-        required: ['observation_id'],
+        required: [],
         additionalProperties: false,
       },
       output: {

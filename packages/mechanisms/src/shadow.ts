@@ -92,8 +92,8 @@ export const SHADOW_ASSISTED_INSTRUCTION = [
  * The recall tool's description. It is in every request the model gets, so it
  * says only what a call needs; the parameters say the rest.
  */
-export const RECALL_TOOL_DESCRIPTION = 'Read again a tool result TokenWise kept, by the observation_id in the observation catalog. '
-  + 'Results over 8 KB come back a window at a time.'
+export const RECALL_TOOL_DESCRIPTION = 'Read again a tool result TokenWise kept, by the observation_id in the observation catalog, '
+  + 'or a command\'s full output, by the command. Results over 8 KB come back a window at a time.'
 
 const CATALOG_OPEN = '<tokenwise-observation-catalog>'
 const CATALOG_CLOSE = '</tokenwise-observation-catalog>'
@@ -416,6 +416,8 @@ export function cutNote(reference: ShadowReference, removedChars: number): strin
 
 export interface RecallArguments {
   readonly observation_id?: unknown
+  /** Instead of an ID: a command run in this conversation whose output TokenWise kept, as it was run; its latest output. */
+  readonly command?: unknown
   readonly query?: unknown
   /** 1-based line to centre the window on, instead of a query. */
   readonly line?: unknown
@@ -423,7 +425,10 @@ export interface RecallArguments {
 }
 
 export type RecallResult =
-  | { readonly ok: true; readonly text: string; readonly complete: boolean; readonly lines?: readonly [number, number]; readonly totalLines?: number
+  | { readonly ok: true; readonly text: string; readonly complete: boolean
+      /** The observation read (for a recall by command, the one the command found). */
+      readonly id?: string
+      readonly lines?: readonly [number, number]; readonly totalLines?: number
       /** Asked by line: each line of `text` starts with its number and a tab, the asked one marked with `>`. */
       readonly numbered?: number
       /** A line longer than the window: the characters returned, around the query's match (1-based, inclusive). */
@@ -442,11 +447,39 @@ export function recallObservation(args: RecallArguments, options: {
   readonly windowBytes?: number
   /** Up to this size a result asked for with neither line nor query comes back whole (default: `windowBytes`). */
   readonly wholeBytes?: number
+  /** The keys the lookup knows (`commandKey`s among them): a command not found is answered with the ones there are. */
+  readonly keys?: () => Iterable<string>
 }): RecallResult {
-  const id = typeof args.observation_id === 'string' ? args.observation_id.trim() : ''
-  if (!id) return { ok: false, error: 'pass an observation_id from the observation catalog' }
-  const reference = options.lookup(id)
-  if (!reference) return { ok: false, error: `unknown observation_id ${id}; use one listed in the observation catalog` }
+  const given = typeof args.observation_id === 'string' ? args.observation_id.trim() : ''
+  const command = !given && typeof args.command === 'string' ? args.command.trim() : ''
+  if (!given && !command) return { ok: false, error: 'pass an observation_id from the observation catalog, or a command run in this conversation' }
+  const reference = options.lookup(given || commandKey(command))
+  if (!reference) {
+    if (given) return { ok: false, error: `unknown observation_id ${given}; use one listed in the observation catalog` }
+    const known = [...options.keys?.() ?? []].filter(key => key.startsWith('command:')).map(key => key.slice('command:'.length)).slice(-5)
+    return { ok: false, error: `TokenWise kept no output of ${JSON.stringify(command)} in this conversation; pass the command exactly as it was run`
+      + (known.length ? `. Commands it kept here: ${known.map(item => JSON.stringify(item)).join(', ')}` : '') }
+  }
+  const id = reference.id
+  const result = readReference(reference, args, options)
+  return result.ok ? { ...result, id } : result
+}
+
+/** A kept output Economy passed unchanged, as a reference read by its command only. */
+function storedReference(record: EconomyRecord): ShadowReference | undefined {
+  if (record.type !== 'economy/decision' || !record.raw?.stored) return undefined
+  const call = callLabel(record.command)
+  const original = { sha256: record.raw.sha256, bytes: record.raw.bytes }
+  return { id: referenceId(record.raw.sha256), ...original, tool: record.tool, callId: record.callId, excerpt: '', ...call ? { call } : {}, original }
+}
+
+/** The lookup key of a command's latest kept output: the command with its spacing evened out. */
+export function commandKey(command: string): string {
+  return `command:${command.trim().replace(/\s+/gu, ' ')}`
+}
+
+function readReference(reference: ShadowReference, args: RecallArguments, options: { readonly artifacts: ArtifactPort; readonly windowBytes?: number; readonly wholeBytes?: number }): RecallResult {
+  const id = reference.id
   const wantOriginal = args.original === true || args.original === 'true'
   if (wantOriginal && !reference.original) return { ok: false, error: `${id} was not shortened by TokenWise; recall it without original` }
   const hash = wantOriginal ? reference.original!.sha256 : reference.sha256
@@ -540,14 +573,38 @@ export function economyReference(record: EconomyRecord): ShadowReference | undef
   return { id: referenceId(record.raw.sha256), ...original, tool: record.tool, callId: record.callId, excerpt: '', ...call ? { call } : {}, original }
 }
 
-/** What the recall tool can reach: every checkpoint's references (they win), then the originals Economy shortened. */
+/**
+ * What the recall tool can reach: every checkpoint's references (they win), then the originals Economy shortened,
+ * and under its command (`commandKey`) every output Economy kept, shortened or not, the latest of a command winning.
+ */
 export function recallIndex(records: Iterable<{ type: string }>): Map<string, ShadowReference> {
   const list = [...records]
   const index = referenceIndex(list)
+  const latest = new Map<string, { time: string; reference: ShadowReference }>()
+  // A command TokenWise rewrote before it ran (`pytest` → `pytest --color=no`) is also found as the agent wrote it.
+  const written = new Map<string, string>()
   for (const record of list) {
-    const reference = record.type === 'economy/decision' ? economyReference(record as EconomyRecord) : undefined
-    if (reference && !index.has(reference.id)) index.set(reference.id, reference)
+    const rewrite = record as { type: string; callId?: string | null; original?: unknown }
+    if (rewrite.type === 'economy/command-rewrite' && rewrite.callId && typeof rewrite.original === 'string') written.set(rewrite.callId, rewrite.original)
   }
+  for (const record of list) {
+    if (record.type !== 'economy/decision') continue
+    const shortened = economyReference(record as EconomyRecord)
+    if (shortened && !index.has(shortened.id)) index.set(shortened.id, shortened)
+    // By its command, any output TokenWise kept: the model cannot tell which ones a filter shortened.
+    const reference = shortened ?? storedReference(record as EconomyRecord)
+    if (!reference) continue
+    const decision = record as EconomyRecord
+    const time = decision.time ?? ''
+    const original = decision.callId ? written.get(decision.callId) : undefined
+    for (const command of original === undefined ? [decision.command] : [decision.command, original]) {
+      const key = commandKey(command)
+      const seen = latest.get(key)
+      if (!seen || time >= seen.time) latest.set(key, { time, reference })
+    }
+  }
+  // The original itself: a checkpoint may list the shortened text the model read under another ID.
+  for (const [key, { reference }] of latest) index.set(key, reference)
   return index
 }
 

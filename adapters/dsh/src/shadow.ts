@@ -277,9 +277,9 @@ export function createDshShadow(options: DshShadowOptions): DshShadow {
     },
     recall(session, args, callId) {
       const index = recallIndex(options.read(session.id))
-      const input = (args ?? {}) as { observation_id?: unknown; query?: unknown; line?: unknown; original?: unknown }
-      const result = recallObservation(input, { lookup: id => index.get(id), artifacts: options.artifacts() })
-      const id = typeof input.observation_id === 'string' ? input.observation_id.trim() : ''
+      const input = (args ?? {}) as { observation_id?: unknown; command?: unknown; query?: unknown; line?: unknown; original?: unknown }
+      const result = recallObservation(input, { lookup: id => index.get(id), artifacts: options.artifacts(), keys: () => index.keys() })
+      const id = (result.ok ? result.id : undefined) ?? (typeof input.observation_id === 'string' ? input.observation_id.trim() : '')
       const text = renderRecall(id, result)
       append({ schemaVersion: 1, type: 'shadow/recall', time: time(), host: options.host, sessionId: session.id, callId,
         id, original: input.original === true, outcome: !result.ok ? 'failed' : result.complete ? 'returned' : 'window', bytes: Buffer.byteLength(text) })

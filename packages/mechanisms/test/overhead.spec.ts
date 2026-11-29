@@ -14,7 +14,8 @@ describe('what TokenWise itself costs the model', () => {
   it('keeps the text in every request short', () => {
     // The recall tool as a host declares it: what every request carries.
     const tool = estimateTokens(JSON.stringify({ name: 'tokenwise_recall', description: RECALL_TOOL_DESCRIPTION, input_schema: RECALL_INPUT_SCHEMA }))
-    expect(tool).toBeLessThanOrEqual(170)
+    // About 30 of these are the recall by command, the one way to read an output shortened before any compaction.
+    expect(tool).toBeLessThanOrEqual(200)
     expect(contextOverheadTokens('claude')).toBe(tool)
     // The skill is the person's alone, except where the agent cannot keep it from the model.
     expect(contextOverheadTokens('opencode')).toBe(tool + estimateTokens(`tokenwise: ${SKILL_DESCRIPTION}`))

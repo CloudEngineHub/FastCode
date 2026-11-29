@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path'
 import { sha256 } from '@tokenwise/core'
 import type { FilterCandidate } from '@tokenwise/core'
 import { ensurePrivateDir, pathSegment } from '@tokenwise/store'
+import type { JournalRecord } from '@tokenwise/protocol'
 import type { EconomyEngine } from './economy.ts'
 
 /** The last read of one file and range in a conversation. */
@@ -117,4 +118,29 @@ export function passTool(engine: EconomyEngine, dataDir: string, dirs: readonly 
     } catch { /* The next read is then delivered whole. */ }
   }
   return output.text
+}
+
+/**
+ * For reads journaled when they are sent (OpenCode, pi): whether this call is
+ * new, so each read is journaled once. A restarted agent, or a conversation
+ * resumed in a new process (`opencode run --continue`), sends its history
+ * again: the calls the conversation's journal already has are not new.
+ */
+export function readOnce(read: (sessionId: string) => readonly JournalRecord[]): (sessionId: string | null, callId: string) => boolean {
+  const seen = new Set<string>()
+  const loaded = new Set<string>()
+  return (sessionId, callId) => {
+    if (sessionId && !loaded.has(sessionId)) {
+      loaded.add(sessionId)
+      for (const record of read(sessionId)) {
+        if (record.type === 'economy/decision' && record.tool === 'read' && record.callId) seen.add(`${sessionId}\0${record.callId}`)
+      }
+    }
+    const key = `${sessionId ?? ''}\0${callId}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    // Bounded: the oldest calls go first; a call that old is out of the copy being sent.
+    if (seen.size > 20_000) seen.delete(seen.values().next().value!)
+    return true
+  }
 }

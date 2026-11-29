@@ -56,7 +56,7 @@ Usage:
   tokenwise preview "<command>" [--json]  a recorded output of that command: the original and what the model reads now
   tokenwise rules [list|show|path|off|on|rollback] [--json]
                                    learned rules: what is adopted, switch off, go back
-  tokenwise recall <observation_id> [--query Q | --line N] [--original] [--session S]
+  tokenwise recall <observation_id> | --command C [--query Q | --line N] [--original] [--session S]
                                    read again a tool result LightShadow kept
   tokenwise mcp [--host H] [--session S]  MCP server (stdio) offering the tokenwise_recall tool
   tokenwise shadow instruction|tool|checkpoint|catalog
@@ -230,9 +230,9 @@ async function dispatch(command: string | undefined, rest: string[]): Promise<nu
     }
     case 'recall': {
       const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: {
-        query: { type: 'string' }, line: { type: 'string' }, original: { type: 'boolean' }, host: { type: 'string' }, session: { type: 'string' }, call: { type: 'string' },
+        command: { type: 'string' }, query: { type: 'string' }, line: { type: 'string' }, original: { type: 'boolean' }, host: { type: 'string' }, session: { type: 'string' }, call: { type: 'string' },
       } })
-      return recall({ id: positionals[0], ...values.query === undefined ? {} : { query: values.query }, ...values.line === undefined ? {} : { line: values.line },
+      return recall({ id: positionals[0], ...values.command === undefined ? {} : { command: values.command }, ...values.query === undefined ? {} : { query: values.query }, ...values.line === undefined ? {} : { line: values.line },
         original: values.original === true, ...values.host === undefined ? {} : { host: values.host },
         ...values.session === undefined ? {} : { session: values.session }, ...values.call === undefined ? {} : { call: values.call } })
     }

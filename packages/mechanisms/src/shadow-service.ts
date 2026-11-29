@@ -192,17 +192,22 @@ export function recallFromJournal(args: RecallArguments, options: {
   const lookup = (id: string) => {
     const hit = session.get(id)
     if (hit || !options.readAll) return hit
+    // A command's latest output is the one in the session the host says this is, when it has one.
+    if (id.startsWith('command:') && options.sessionId === null && options.sessionHint !== undefined) {
+      const hinted = recallIndex(options.read(options.sessionHint)).get(id)
+      if (hinted) { owner = options.sessionHint; return hinted }
+    }
     all ??= options.readAll()
     const found = (everywhere ??= recallIndex(all)).get(id)
     if (found && owner === null) {
-      const by = ownerOf(all, id, options.sessionHint)
+      const by = ownerOf(all, found.id, options.sessionHint)
       if (by) { owner = by.sessionId; ownerHost ??= by.host }
     }
     return found
   }
   // In a shell the model pipes the text through grep, head or tail itself: a window would hide what it looks for.
-  const result = recallObservation(args, { lookup, artifacts: options.artifacts, ...options.via === 'command' ? { wholeBytes: SHELL_RECALL_WHOLE_BYTES } : {} })
-  const id = typeof args.observation_id === 'string' ? args.observation_id.trim() : ''
+  const result = recallObservation(args, { lookup, artifacts: options.artifacts, keys: () => session.keys(), ...options.via === 'command' ? { wholeBytes: SHELL_RECALL_WHOLE_BYTES } : {} })
+  const id = (result.ok ? result.id : undefined) ?? (typeof args.observation_id === 'string' ? args.observation_id.trim() : '')
   const text = renderRecall(id, result, options.via)
   if (options.journal) {
     const entry: ShadowRecallRecord = {
@@ -238,10 +243,11 @@ export const RECALL_INPUT_SCHEMA = {
   type: 'object',
   properties: {
     observation_id: { type: 'string', description: 'Such as o-1a2b3c4d5e6f.' },
+    command: { type: 'string', description: 'Or: a command run here, exactly as run.' },
     query: { type: 'string', description: 'An exact string it contains: read around its first match.' },
     line: { type: 'integer', minimum: 1, description: 'A 1-based line to read around.' },
     original: { type: 'boolean', description: 'For a catalog entry marked original: the output before TokenWise shortened it.' },
   },
-  required: ['observation_id'],
+  required: [],
   additionalProperties: false,
 } as const

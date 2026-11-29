@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { createPolicy, decideShellProjection, instrumentScript, mayProject, projectStaticFilter, scriptSteps, splitMarks, stepPrint } from '../src/index.ts'
+import { createPolicy, decideShellProjection, expandVariables, instrumentScript, mayProject, projectStaticFilter, scriptSteps, splitMarks, stepPrint, stepVariables } from '../src/index.ts'
 import type { ScriptStep, StepOutput } from '../src/index.ts'
 
 const corpus = JSON.parse(readFileSync(new URL('../../../conformance/economy/corpus.json', import.meta.url), 'utf8')) as {
@@ -10,6 +10,7 @@ const sample = (id: string) => corpus.cases.find(item => item.id === id)!
 const status = sample('captured/07-git-status')
 const make = sample('captured/make/w-nothing-to-do')
 const pytest = sample('captured/11-pytest')
+const listing = sample('captured/05-ls-listing')
 const alone = (item: { command: string; stdout: string; exitCode: number }) =>
   projectStaticFilter({ command: item.command, stdout: item.stdout, exitCode: item.exitCode })!.text
 const policy = createPolicy()
@@ -60,6 +61,47 @@ describe('script steps', () => {
   })
 })
 
+describe('variables earlier steps set', () => {
+  const known = (script: string) => stepVariables(scriptSteps(script)!).map(map => Object.fromEntries(map))
+
+  it('knows plain values a step can rely on', () => {
+    expect(known("S=/tmp/run; export M=src/module-2 && ls $S; grep x $M")).toEqual([{}, { S: '/tmp/run' }, { S: '/tmp/run', M: 'src/module-2' },
+      { S: '/tmp/run', M: 'src/module-2' }])
+    expect(known("S='/tmp/a'\nls $S | head -3\ngrep x $S")[2]).toEqual({ S: '/tmp/a' })
+  })
+
+  it('forgets what a step may not have set, or may have changed', () => {
+    // After `||` or `&&` and then `;`, the setting may not have run.
+    expect(known('make || S=/a; ls $S')[2]).toEqual({})
+    expect(known('cd x && S=/a; ls $S')[2]).toEqual({})
+    expect(known('cd x && S=/a && ls $S')[2]).toEqual({ S: '/a' })
+    // Values that are not one plain word, or set some other way.
+    for (const script of ['S="/a b"; ls $S', 'S=$(pwd); ls $S', 'S=~/x; ls $S', 'S=/a*; ls $S', 'S=/a; S=$(pwd); ls $S',
+      'S=/a; read S; ls $S', 'S=/a; source env.sh; ls $S', 'S=/a; echo x | read S; ls $S', 'S=/a; export S="$B"; ls $S']) {
+      expect(known(script).at(-1), script).toEqual({})
+    }
+  })
+
+  it('expands only what it knows, outside single quotes and escapes', () => {
+    const vars = new Map([['S', '/tmp/run']])
+    expect(expandVariables(`grep -rn x $S "\${S}/a" '$S' \\$S $SS $T`, vars)).toBe(`grep -rn x /tmp/run "/tmp/run/a" '$S' \\$S $SS $T`)
+  })
+
+  it('filters a step that reads a variable an earlier step set', () => {
+    const dir = listing.command.split(' ').at(-1)!
+    const script = `D=${dir}; ${listing.command.replace(dir, '$D')}`
+    expect(mayProject(script)).toBe(true)
+    const decision = decide(script, listing.stdout, 0)
+    expect(decision).toMatchObject({ kind: 'project', parts: 1 })
+    expect(decision.kind === 'project' && decision.text).toBe(alone(listing))
+    // `cd $D` prints nothing either: the listing after it is found and filtered.
+    const listed = decide(`D=${dir}; cd $D && echo "== files" && ${listing.command}`, `== files\n${listing.stdout}`, 0)
+    expect(listed.kind === 'project' && listed.text).toBe(`== files\n${alone(listing)}`)
+    // A value it does not know leaves the step as it is.
+    expect(decide(`D=$(pwd); ${listing.command.replace(dir, '$D')}`, listing.stdout, 0).kind).toBe('pass')
+  })
+})
+
 describe('compound commands, found in the output', () => {
   it('filters each step between literal separators by its own filter', () => {
     const script = `echo "=== status ==="; ${make.command} && echo "=== next ===" && ${status.command}`
@@ -105,6 +147,13 @@ describe('compound commands, found in the output', () => {
     expect(decide(`${make.command} && echo "-- a" && ${status.command}`, `${make.stdout}-- a${status.stdout}`, 0).kind).toBe('pass')
   })
 
+  it('reads a pytest step of unknown status by the status its summary agrees with', () => {
+    // Steps on lines of their own: pytest's status is not the script's, but its summary line says passed or failed.
+    const script = `cd /work\n${pytest.command}\necho "== listing"\n${listing.command}`
+    const decision = decide(script, `${pytest.stdout}== listing\n${listing.stdout}`, 0)
+    expect(decision.kind === 'project' && decision.text).toBe(`${alone(pytest)}== listing\n${alone(listing)}`)
+  })
+
   it('cuts a blank echo off the step next to it', () => {
     const script = `echo "== a"; ${make.command}; echo; echo "== b"`
     const decision = decide(script, `== a\n${make.stdout}\n== b\n`, 0)
@@ -126,6 +175,22 @@ describe('compound commands, marked by tokenwise run', () => {
     expect(decision.kind === 'project' && decision.text).toBe(alone(status) + alone(make) + alone(pytest))
     // Marks that do not cover the text are not used.
     expect(decide(script, text, 1, { steps: marked.slice(0, 2) }).kind).toBe('pass')
+  })
+
+  it('reads a step with the pytest options an earlier step exported', () => {
+    const run = (setup: string) => {
+      const script = `${setup}; ${status.command}; ${pytest.command}`
+      const text = status.stdout + pytest.stdout
+      return decide(script, text, 1, { steps: [{ start: 0, end: 0, step: 0, exitCode: 0 },
+        { start: 0, end: status.stdout.length, step: 1, exitCode: 0 }, { start: status.stdout.length, end: text.length, step: 2, exitCode: 1 }] })
+    }
+    expect(run(`export PYTEST_ADDOPTS='-p no:cacheprovider'`)).toMatchObject({ kind: 'project', parts: 2 })
+    // `-s` there means live output: only git status is filtered.
+    for (const setup of ['export PYTEST_ADDOPTS=-s', 'PYTEST_ADDOPTS="-x -s"', 'export PYTEST_ADDOPTS="$OPTS"']) {
+      const decision = run(setup)
+      expect(decision, setup).toMatchObject({ kind: 'project', parts: 1 })
+      expect(decision.kind === 'project' && decision.text, setup).toBe(alone(status) + pytest.stdout)
+    }
   })
 })
 

@@ -110,6 +110,49 @@ describe('shadowCheckpoint (full tier)', () => {
 })
 
 describe('recallFromJournal', () => {
+  it('reads the output of a command TokenWise kept, by the command, the latest run winning', () => {
+    const store = memoryStore()
+    const decision = (sessionId: string, command: string, raw: string, time: string): JournalRecord => {
+      const ref = store.artifacts.save(raw)
+      return { schemaVersion: 1, type: 'economy/decision', time, host: 'opencode', sessionId, callId: `c-${time}`, tool: 'bash', command, exitCode: 0,
+        delivery: 'result-hook', streams: 'merged', mode: 'apply', runtimeVersion: 'test', policyHash: 'p', outcome: 'projected', filter: 'pytest',
+        raw: { ...ref, tokens: 900, chars: raw.length, stored: true }, projected: { sha256: 'x', bytes: 10, tokens: 3 } } as unknown as JournalRecord
+    }
+    store.records.push(
+      decision('s1', 'python3 -m pytest -v', 'tests/a.py::test_17 PASSED\nfirst run', '2026-11-29T10:00:00Z'),
+      decision('s1', 'python3 -m pytest -v', 'tests/a.py::test_17 PASSED\nsecond run', '2026-11-29T11:00:00Z'),
+      decision('s2', 'python3 -m pytest -v', 'another conversation', '2026-11-29T12:00:00Z'),
+    )
+    const base = { host: 'opencode', artifacts: store.artifacts, read: store.read, journal: store.journal }
+    // Spacing as the model retypes it does not matter; the latest run of the conversation answers.
+    const latest = recallFromJournal({ command: '  python3 -m pytest   -v ' }, { ...base, sessionId: 's1' })
+    expect(latest).toEqual({ ok: true, text: 'tests/a.py::test_17 PASSED\nsecond run' })
+    // A command TokenWise did not shorten here says so, and how to pass it.
+    const missing = recallFromJournal({ command: 'pytest -q' }, { ...base, sessionId: 's1' })
+    expect(missing.ok).toBe(false)
+    expect(missing.text).toContain('pass the command exactly as it was run. Commands it kept here: "python3 -m pytest -v"')
+    // An ID wins over a command; neither is an error that names both.
+    expect(recallFromJournal({}, { ...base, sessionId: 's1' }).text).toContain('or a command run in this conversation')
+    // Not knowing its session (the MCP server): the session the host names first, else the latest anywhere.
+    const all = { ...base, sessionId: null, readAll: () => store.records }
+    expect(recallFromJournal({ command: 'python3 -m pytest -v' }, { ...all, sessionHint: 's1' }).text).toContain('second run')
+    expect(recallFromJournal({ command: 'python3 -m pytest -v' }, all).text).toBe('another conversation')
+    // An output TokenWise kept but passed unchanged is found by its command too (the model cannot tell which were shortened).
+    const kept = decision('s4', 'pytest -q | tail -60', 'kept as it was', '2026-11-29T14:00:00Z') as unknown as Record<string, unknown>
+    store.records.push({ ...kept, outcome: 'passed', reason: 'no-filter-match', projected: undefined } as unknown as JournalRecord)
+    expect(recallFromJournal({ command: 'pytest -q | tail -60' }, { ...base, sessionId: 's4' }).text).toBe('kept as it was')
+    // A command TokenWise rewrote before it ran is found as the agent wrote it too.
+    store.records.push(decision('s3', 'pytest --color=no -v', 'rewritten run', '2026-11-29T13:00:00Z'),
+      { schemaVersion: 1, type: 'economy/command-rewrite', time: '2026-11-29T13:00:00Z', host: 'opencode', sessionId: 's3', callId: 'c-2026-11-29T13:00:00Z',
+        tool: 'bash', rule: 'pytest-no-color', original: 'pytest -v', rewritten: 'pytest --color=no -v' } as unknown as JournalRecord)
+    expect(recallFromJournal({ command: 'pytest -v' }, { ...base, sessionId: 's3' }).text).toBe('rewritten run')
+    expect(recallFromJournal({ command: 'pytest --color=no -v' }, { ...base, sessionId: 's3' }).text).toBe('rewritten run')
+    // Journaled under the observation it read and the session that owns it.
+    const recalls = store.records.filter(record => record.type === 'shadow/recall') as unknown as { id: string; sessionId: string | null; outcome: string }[]
+    expect(recalls.map(record => [record.sessionId, record.outcome])).toEqual([['s1', 'returned'], ['s1', 'failed'], ['s1', 'failed'], ['s1', 'returned'], ['s2', 'returned'], ['s4', 'returned'], ['s3', 'returned'], ['s3', 'returned']])
+    expect(recalls[0]!.id).toMatch(/^o-[a-f0-9]{12}$/u)
+  })
+
   it('finds a reference in the session, then anywhere, and journals the call', () => {
     const store = memoryStore()
     const result = shadowCatalog({ host: 'claude', sessionId: 's1', messages: span('alpha') }, store)

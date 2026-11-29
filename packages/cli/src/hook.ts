@@ -535,10 +535,11 @@ export function grokHook(input: HookInput, env: NodeJS.ProcessEnv = process.env)
   let output: string
   try { output = utf8.decode(Uint8Array.from(result.output as number[])) } catch { return undefined }
   const status = `exit: ${exitCode}\n`
-  // Grok shows the model the output without its carriage returns (`\r\n` line ends, `\r` progress; Grok 1.0.77):
-  // that text is what gets filtered.
-  const shown = result.output_for_prompt === status + output ? output
-    : result.output_for_prompt === status + output.replace(/\r/gu, '') ? output.replace(/\r/gu, '') : undefined
+  // Grok shows the model the output without its carriage returns (`\r\n` line ends, `\r` progress; Grok 1.0.77) and
+  // without colour codes (`ls` colours its names in Grok's shell; Grok 1.0.92): that text is what gets filtered.
+  const noReturns = (text: string) => text.replace(/\r/gu, '')
+  const noColour = (text: string) => text.replace(/\u001b\[[0-9;]*m/gu, '')
+  const shown = [output, noReturns(output), noColour(output), noColour(noReturns(output))].find(text => result.output_for_prompt === status + text)
   if (shown === undefined) return undefined
   // No mayProject gate after the fact: the output is here, and a learned rule or the evidence for one may need any command.
   const projected = projectOutput({ host: 'grok', delivery: 'result-hook', tool: 'run_terminal_command', sessionId: text(input.session_id),

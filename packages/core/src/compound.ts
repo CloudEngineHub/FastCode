@@ -14,7 +14,7 @@ import { projectStaticFilter } from './filters/index.ts'
 import type { FilterOptions } from './filter-options.ts'
 import { ProjectionBuilder } from './projection-map.ts'
 import type { MappedProjection } from './projection-map.ts'
-import { scriptSteps, stepPrint } from './script.ts'
+import { readableSteps, scriptSteps, stepPrint } from './script.ts'
 import type { ScriptStep, StepOutput, StepPrint } from './script.ts'
 import type { EconomyFilterName, EconomyTransformation, FilterCandidate } from './types.ts'
 
@@ -48,10 +48,15 @@ interface Part {
   readonly exitCode: number | undefined
 }
 
+/** Settings a step gives the steps after it that a filter reads: pytest's options in `PYTEST_ADDOPTS` (`export PYTEST_ADDOPTS=-s; pytest`). */
+const FILTER_ENVIRONMENT = /(?:^|[\s"'])PYTEST_ADDOPTS=/u
+
 /** Filter each step's part of a compound command's output; undefined when no part changes. */
 export function projectCompound(input: CompoundInput): CompoundProjection | undefined {
-  const steps = scriptSteps(input.command)
-  if (steps === undefined || steps.length === 1 && steps[0]!.stages.length === 1) return undefined
+  const written = scriptSteps(input.command)
+  if (written === undefined || written.length === 1 && written[0]!.stages.length === 1) return undefined
+  // Read as the filters read each step: with the plain values earlier steps gave variables (`S=/tmp/x; ls $S`).
+  const steps = readableSteps(written)
   const prints = steps.map(step => stepPrint(step, input.merged))
   if (!prints.some(print => print.kind === 'output' && print.commands.length > 0)) return undefined
   const parts = input.steps !== undefined ? markedParts(input.steps, input.text, steps.length) : foundParts(steps, prints, input.text, input.exitCode)
@@ -60,7 +65,15 @@ export function projectCompound(input: CompoundInput): CompoundProjection | unde
   for (const part of parts) {
     const print = prints[part.step]!
     if (print.kind !== 'output' || part.end === part.start) continue
-    const projection = projectPart(print.commands, input.text.slice(part.start, part.end), part.exitCode, input.options)
+    // A setting an earlier step made that a filter reads goes before the step's command, exported (as it may already
+    // have been), as if the command ran alone after it. A value the filter cannot read (`export X="$OPTS"`) stops it.
+    const setup = steps.slice(0, part.step).flatMap((step, index) => {
+      const text = step.stages[0]!.text
+      const exported = /^export\s/u.test(text)
+      return (exported || prints[index]!.kind === 'quiet') && FILTER_ENVIRONMENT.test(text) ? [exported ? text : `export ${text}`] : []
+    })
+    const commands = setup.length === 0 ? print.commands : print.commands.map(command => [...setup, command].join(' && '))
+    const projection = projectPart(commands, input.text.slice(part.start, part.end), part.exitCode, input.options)
     if (projection !== undefined) filtered.push({ part, projection })
   }
   if (filtered.length === 0) return undefined
@@ -82,7 +95,8 @@ export function projectCompound(input: CompoundInput): CompoundProjection | unde
 /**
  * A part's projection. With its exit status known, the first command a filter
  * reads it as; otherwise only an answer that is the same whether the step
- * succeeded or failed.
+ * succeeded or failed, or pytest's answer under the one status its summary
+ * line agrees with.
  */
 function projectPart(commands: readonly string[], stdout: string, exitCode: number | undefined, options: FilterOptions | undefined): FilterCandidate | undefined {
   for (const command of commands) {
@@ -93,8 +107,12 @@ function projectPart(commands: readonly string[], stdout: string, exitCode: numb
       continue
     }
     const ok = attempt(0)
-    const failed = ok === undefined ? undefined : attempt(1)
+    const failed = attempt(1)
     if (ok !== undefined && failed !== undefined && ok.text === failed.text) return ok
+    // pytest checks its summary line against the status and reads the output under the one that agrees
+    // (failures: 1, none: 0), so when only one status gives an answer, that is the step's status.
+    const one = ok === undefined ? failed : failed === undefined ? ok : undefined
+    if (one?.filter === 'pytest') return one
   }
   return undefined
 }

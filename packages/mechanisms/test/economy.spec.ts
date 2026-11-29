@@ -142,6 +142,18 @@ describe('normalizeShellCommand and summaries', () => {
     expect(summary.seenTokens).toBe(records.filter(r => r.type === 'economy/decision').reduce((n, r) => n + ((r as EconomyRecord).raw?.tokens ?? 0), 0))
   })
 
+  it('counts a call journaled again only once', () => {
+    const decision = (callId: string | null, sessionId = 's'): EconomyRecord => ({
+      schemaVersion: 1, type: 'economy/decision', time: '2026-11-29T00:00:00.000Z', host: 'opencode', sessionId, callId,
+      tool: 'read', command: 'read a.py', exitCode: null, outcome: 'projected', mode: 'apply', delivery: 'in-process', streams: 'merged',
+      raw: { bytes: 4000, tokens: 1000, stored: true }, projected: { bytes: 400, tokens: 100 },
+    } as unknown as EconomyRecord)
+    // A conversation resumed in a new process sends its history again: the same call, journaled twice, saved once.
+    expect(summarizeEconomy([decision('c1'), decision('c1'), decision('c2')])).toMatchObject({ decisions: 2, savedTokens: 1800 })
+    // Calls without an id, or with the same id in another conversation, are each their own.
+    expect(summarizeEconomy([decision(null), decision(null), decision('c1', 't'), decision('c1')])).toMatchObject({ decisions: 4, savedTokens: 3600 })
+  })
+
   it('counts an original only up to what the host shows its model at once', () => {
     const decision = (host: string, outcome: 'passed' | 'projected', bytes: number, projected?: number): EconomyRecord => ({
       schemaVersion: 1, type: 'economy/decision', time: '2026-11-23T00:00:00.000Z', host, sessionId: 's', callId: `c${bytes}`,

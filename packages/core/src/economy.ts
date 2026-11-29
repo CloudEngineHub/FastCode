@@ -1,7 +1,7 @@
 /** Host-neutral Token Economy decision for one shell execution. No I/O, no host types. */
 import { literalCommand } from './command.ts'
 import { projectCompound } from './compound.ts'
-import { scriptSteps, stepPrint } from './script.ts'
+import { readableSteps, scriptSteps, stepPrint } from './script.ts'
 import type { StepOutput } from './script.ts'
 import { STATIC_FILTERS, filterCoversCommand, projectStaticFilter } from './filters/index.ts'
 import { ProjectionBuilder } from './projection-map.ts'
@@ -301,8 +301,9 @@ export function mayProject(command: string): boolean {
   const shell = inspectShell(command)
   if (shell !== undefined && shell.heads.some(head => SEARCH_AND_LISTING_HEADS.has(head))) return true
   // A compound command: a step some filter claims.
-  const steps = scriptSteps(command)
-  return steps !== undefined && (steps.length > 1 || steps[0]!.stages.length > 1) && steps.some(step => {
+  const written = scriptSteps(command)
+  if (written === undefined || written.length === 1 && written[0]!.stages.length === 1) return false
+  return readableSteps(written).some(step => {
     const print = stepPrint(step, true)
     return print.kind === 'output' && print.commands.some(text => hasBuiltinCommand(text) || filterCoversCommand(text))
   })

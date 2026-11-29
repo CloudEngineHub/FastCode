@@ -9,7 +9,7 @@
  * LightShadow (./shadow.ts): OpenCode's compaction summary becomes a
  * checkpoint whose tool results `tokenwise_recall` reads again.
  */
-import { EconomyEngine, adoptionNews, describeToolCall, markSavingsTold, repeatReadCandidate, savedCard, switchedOffPhrase, switchedOffPronoun, takeSwitchedOff, untoldSavings } from '@tokenwise/mechanisms'
+import { EconomyEngine, adoptionNews, describeToolCall, markSavingsTold, readOnce, repeatReadCandidate, savedCard, switchedOffPhrase, switchedOffPronoun, takeSwitchedOff, untoldSavings } from '@tokenwise/mechanisms'
 import type { ConversationSavings } from '@tokenwise/mechanisms'
 import { ECONOMY_SPEC, HOST_PROFILES, LIGHTSHADOW_SPEC, negotiate } from '@tokenwise/protocol'
 import type { ArtifactPort } from '@tokenwise/protocol'
@@ -99,18 +99,16 @@ export function createTokenWise(options: TokenWiseOpenCodeOptions = {}): (input:
         } catch (error) { options.onError?.(error) }
       }
       // Reads, decided anew for every request on the copy OpenCode is about to send (./repeat.ts): a repeat of a read
-      // still in that copy goes as a note. Each read is journaled once, the first time it is sent.
+      // still in that copy goes as a note. Each read is journaled once, the first time it is sent (in this process or before).
       if (economy.mode === 'apply') {
         const shadowTransform = hooks['experimental.chat.messages.transform']
-        const journaled = new Set<string>()
+        const fresh = readOnce(sessionId => readJournals(dirs, { host: HOST, sessionId }))
         hooks['experimental.chat.messages.transform'] = async (input, output) => {
           await shadowTransform?.(input, output)
           try {
             if (!Array.isArray(output?.messages)) return
             for (const read of collapseRepeatReads(output.messages)) {
-              if (!read.callId || journaled.has(read.callId)) continue
-              journaled.add(read.callId)
-              if (journaled.size > 4096) journaled.delete(journaled.values().next().value!)
+              if (!read.callId || !fresh(read.sessionId ?? null, read.callId)) continue
               const what = (read.input as { filePath: string }).filePath
               engine.process({ sessionId: read.sessionId ?? null, callId: read.callId, tool: 'read', command: describeToolCall('read', read.input),
                 native: { rendered: read.output, projection: read.collapsed ? repeatReadCandidate(read.output, what) : undefined } })

@@ -50,18 +50,19 @@ SUMMARY_INSTRUCTION = (
 
 # Kept equal to RECALL_TOOL_DESCRIPTION and RECALL_INPUT_SCHEMA in @tokenwise/mechanisms.
 RECALL_DESCRIPTION = (
-    "Read again a tool result TokenWise kept, by the observation_id in the observation catalog. "
-    "Results over 8 KB come back a window at a time."
+    "Read again a tool result TokenWise kept, by the observation_id in the observation catalog, "
+    "or a command's full output, by the command. Results over 8 KB come back a window at a time."
 )
 RECALL_PARAMETERS = {
     "type": "object",
     "properties": {
         "observation_id": {"type": "string", "description": "Such as o-1a2b3c4d5e6f."},
+        "command": {"type": "string", "description": "Or: a command run here, exactly as run."},
         "query": {"type": "string", "description": "An exact string it contains: read around its first match."},
         "line": {"type": "integer", "minimum": 1, "description": "A 1-based line to read around."},
         "original": {"type": "boolean", "description": "For a catalog entry marked original: the output before TokenWise shortened it."},
     },
-    "required": ["observation_id"],
+    "required": [],
     "additionalProperties": False,
 }
 
@@ -307,9 +308,13 @@ def engine_class(find_lc: Callable[[], Optional[str]]):
                 return super().handle_tool_call(name, args, **kwargs)
             args = args if isinstance(args, dict) else {}
             ident = args.get("observation_id")
-            if not isinstance(ident, str) or not ident.strip():
-                return json.dumps({"error": "pass an observation_id from the observation catalog"})
-            argv = ["recall", ident.strip(), "--host", "hermes"]
+            command = args.get("command")
+            if isinstance(ident, str) and ident.strip():
+                argv = ["recall", ident.strip(), "--host", "hermes"]
+            elif isinstance(command, str) and command.strip():
+                argv = ["recall", "--command", command, "--host", "hermes"]
+            else:
+                return json.dumps({"error": "pass an observation_id from the observation catalog, or a command run in this conversation"})
             session = getattr(self, "_session_id", None)
             if isinstance(session, str) and session:
                 argv += ["--session", session]

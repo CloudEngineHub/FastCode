@@ -30,17 +30,18 @@ const INSTRUCTION = 'After this compaction every tool result in this span stays 
   + 'errors, what passed and what failed) and the decisions made. Do not paste whole files, logs or test output; '
   + 'say what they showed. Do not list observation IDs. The user\'s messages are kept word for word after the summary. '
   + 'Keep it concise: a short line per finding, so the summary fits well within your output limit.'
-const DESCRIPTION = 'Read again a tool result TokenWise kept, by the observation_id in the observation catalog. '
-  + 'Results over 8 KB come back a window at a time.'
+const DESCRIPTION = 'Read again a tool result TokenWise kept, by the observation_id in the observation catalog, '
+  + 'or a command\'s full output, by the command. Results over 8 KB come back a window at a time.'
 const SCHEMA = {
   type: 'object',
   properties: {
     observation_id: { type: 'string', description: 'Such as o-1a2b3c4d5e6f.' },
+    command: { type: 'string', description: 'Or: a command run here, exactly as run.' },
     query: { type: 'string', description: 'An exact string it contains: read around its first match.' },
     line: { type: 'integer', minimum: 1, description: 'A 1-based line to read around.' },
     original: { type: 'boolean', description: 'For a catalog entry marked original: the output before TokenWise shortened it.' },
   },
-  required: ['observation_id'],
+  required: [],
   additionalProperties: false,
 }
 
@@ -175,8 +176,9 @@ export function register(on) {
     if (typeof e.tool !== 'string' || (e.tool !== TOOL && !e.tool.endsWith(`__${TOOL}`))) return next(e)
     try {
       const id = typeof e.observation_id === 'string' ? e.observation_id.trim() : ''
-      if (!id) return { result: 'recall failed: pass an observation_id from the observation catalog' }
-      const args = ['recall', id, '--host', 'codebuddy', '--session', await $.session.id()]
+      const command = typeof e.command === 'string' ? e.command.trim() : ''
+      if (!id && !command) return { result: 'recall failed: pass an observation_id from the observation catalog, or a command run in this conversation' }
+      const args = [...id ? ['recall', id] : ['recall', '--command', command], '--host', 'codebuddy', '--session', await $.session.id()]
       if (typeof e.query === 'string' && e.query) args.push('--query', e.query)
       if (e.line !== undefined && /^\s*\d+\s*$/u.test(String(e.line))) args.push('--line', String(e.line).trim())
       if (e.original === true || e.original === 'true') args.push('--original')

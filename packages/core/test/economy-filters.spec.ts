@@ -131,6 +131,62 @@ ${additions}
     const passes = [...failure.slice(0, 1), ...passed.slice(0, 6)].join('\n') + '\n'
     expect(pytestFilter.project({ command: 'pytest -v -rP | tail -20', stdout: passes, exitCode: 0 })).toBeUndefined()
   })
+
+  it('reads pytest 9 subtest counts, and folds what failures of one test function share', () => {
+    const frame = ['', 'self = <tests.test_opt.TestOpt testMethod=test_simplify>', '', '    def check(self):', '        for title, sql in cases:', '            with self.subTest(title):',
+      '>               self.assertEqual(expected, actual)']
+    const failure = (n: number, got: string) => [`____ TestOpt.test_simplify [${n}, COALESCE(x, 1) = ${n}] ____`, ...frame,
+      `E               AssertionError: '${got}' != 'x = ${n}'`, '', 'tests/test_opt.py:276: AssertionError']
+    const lines = ['....................................................... [ 50%]', '....................................................... [100%]',
+      '=================================== FAILURES ===================================', ...failure(1, 'a'), ...failure(2, 'b'), ...failure(3, 'c'),
+      '=========================== short test summary info ============================',
+      ...[1, 2, 3].map(n => `SUBFAILED[${n}, COALESCE(x, 1) = ${n}] tests/test_opt.py::TestOpt::test_simplify`),
+      '3 failed, 110 passed, 2617 subtests passed in 74.76s (0:01:14)']
+    const raw = lines.join('\n') + '\n'
+    const shown = pytestFilter.project({ command: 'python -m pytest tests -q', stdout: raw, exitCode: 1 })!
+    // The first failure whole; later ones keep their header and E lines, the shared frame folded.
+    expect(shown).toContain(failure(1, 'a').join('\n'))
+    for (const n of [2, 3]) expect(shown).toContain(`____ TestOpt.test_simplify [${n}, COALESCE(x, 1) = ${n}] ____\n[7 lines identical to the first failure omitted]\n`)
+    for (const got of ['a', 'b', 'c']) expect(shown).toContain(`E               AssertionError: '${got}' != `)
+    expect(shown).toContain('3 failed, 110 passed, 2617 subtests passed in 74.76s (0:01:14)')
+    expect(shown).not.toContain('......')
+    // With no failures the status must be 0, as without subtests.
+    const passing = ['.......... [100%]', '110 passed, 2617 subtests passed in 7.1s'].join('\n') + '\n'
+    expect(pytestFilter.project({ command: 'pytest -q', stdout: passing, exitCode: 0 })).toBe('110 passed, 2617 subtests passed in 7.1s\n')
+    expect(pytestFilter.project({ command: 'pytest -q', stdout: passing, exitCode: 1 })).toBeUndefined()
+    // A | tail slice that starts inside a failure: the cut block stays, the whole ones after it fold against the first whole one.
+    const tail = lines.slice(5).join('\n') + '\n'
+    const sliced = pytestFilter.project({ command: 'python -m pytest tests -q 2>&1 | tail -40', stdout: tail, exitCode: 0 })!
+    expect(sliced.startsWith(lines.slice(5, 5 + 7).join('\n'))).toBe(true)
+    expect(sliced).toContain(`____ TestOpt.test_simplify [3, COALESCE(x, 1) = 3] ____\n[7 lines identical to the first failure omitted]\n`)
+    expect(sliced).toContain(failure(2, 'b').join('\n'))
+    // -v prints a test's name alone as its subtests start: no outcome on that line.
+    const verbose = ['============================= test session starts ==============================', 'collected 2 items', '', 'tests/test_opt.py::TestOpt::test_a ', 'tests/test_opt.py::TestOpt::test_a PASSED  [ 50%]', 'tests/test_opt.py::TestOpt::test_b ',
+      '======= 2 passed, 40 subtests passed in 1.0s ======='].join('\n') + '\n'
+    expect(pytestFilter.project({ command: 'pytest -v', stdout: verbose, exitCode: 0 })).toBe('collected 2 items\n======= 2 passed, 40 subtests passed in 1.0s =======\n')
+  })
+
+  it('reads a window that holds the whole run as the run: banner first, summary last', () => {
+    const passed = Array.from({ length: 20 }, (_, i) => `tests/test_game.py::test_case_${i} PASSED${' '.repeat(20)}[ ${String((i + 1) * 5).padStart(3)}%]`)
+    const header = ['============================= test session starts ==============================', 'platform darwin -- Python 3.14.3, pytest-9.0.2, pluggy-1.6.0', 'rootdir: /work', 'collecting ... collected 20 items', '']
+    const whole = [...header, ...passed, '', '============================== 20 passed in 0.04s =============================='].join('\n') + '\n'
+    for (const command of ['python3 -m pytest tests/ -v 2>&1 | tail -40', 'pytest -v | head -100', "python3 -m pytest -vv 2>&1 | sed -n '1,80p'"]) {
+      // The window's exit status is the window's own: the summary alone tells the outcome, so 0 and 1 read the same.
+      const ok = pytestFilter.project({ command, stdout: whole, exitCode: 0 })
+      expect(ok, command).toBe('collecting ... collected 20 items\n============================== 20 passed in 0.04s ==============================\n')
+      expect(pytestFilter.project({ command, stdout: whole, exitCode: 1 })).toBe(ok)
+    }
+    // A failing run seen whole keeps its diagnostics, whatever the window's status.
+    const failure = ['=================================== FAILURES ===================================', '_____ test_rate _____', 'E       assert 1 == 2', 'tests/test_game.py:9: AssertionError',
+      '=========================== short test summary info ============================', 'FAILED tests/test_game.py::test_rate - assert 1 == 2', '========================= 1 failed, 20 passed in 0.12s =========================']
+    const failed = [...header, ...passed, 'tests/test_game.py::test_rate FAILED [100%]', '', ...failure].join('\n') + '\n'
+    const shown = pytestFilter.project({ command: 'pytest -v 2>&1 | tail -60', stdout: failed, exitCode: 0 })!
+    expect(shown).not.toContain('test_case_3 PASSED')
+    expect(shown).toContain(failure.join('\n'))
+    // A window cut before the summary is still only a slice.
+    const cut = [...header, ...passed.slice(0, 8)].join('\n') + '\n'
+    expect(pytestFilter.project({ command: 'pytest -v | head -13', stdout: cut, exitCode: 0 })).toBe([...header, '[8 passing test rows omitted]'].join('\n') + '\n')
+  })
 })
 
 describe('pytest runs stopped by collection errors', () => {

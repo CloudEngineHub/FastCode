@@ -264,6 +264,21 @@ describe('Grok hook', () => {
     expect(grokHook({ ...grokEvent, toolResult: { ...grokEvent.toolResult, output_for_prompt: `exit: 1\n${shown.slice(1)}` } }, env)).toBeUndefined()
   })
 
+  it('filters the text Grok shows, which has no colour codes', () => {
+    const { cwd, home } = grepCase()
+    const env = { TOKENWISE_HOME: home }
+    // `ls` colours its names in Grok's shell; Grok 1.0.92 shows the model the names without the codes.
+    const shown = 'total 16\ndrwxr-xr-x  4 me  staff  128 Nov 29 16:09 .\ndrwxr-xr-x  7 me  staff  224 Nov 29 16:09 ..\n'
+      + Array.from({ length: 30 }, (_, i) => `-rw-r--r--  1 me  staff  ${100 + i} Nov 29 16:09 mod${i}.py\n`).join('')
+    const coloured = shown.replace(/ (\.\.?)\n/gu, ' \u001b[34m$1\u001b[39;49m\u001b[0m\n')
+    const grokEvent = event('ls -la src', coloured, 0, { cwd })
+    const listing = JSON.parse(grokHook({ ...grokEvent, toolResult: { ...grokEvent.toolResult, output_for_prompt: `exit: 0\n${shown}` } }, env)!).hookSpecificOutput.updatedToolOutput as string
+    expect(listing).not.toContain('\u001b')
+    expect(listing).toContain('mod29.py')
+    expect(records(home, 'grok')).toMatchObject([{ outcome: 'projected', filter: 'ls-listing' }])
+    expect(new FileArtifactStore(home).read(records(home, 'grok')[0].raw.sha256)).toBe(shown)
+  })
+
   it('leaves cut, oversized, unexpected and undecodable results alone', () => {
     const { cwd, output, home } = grepCase()
     const env = { TOKENWISE_HOME: home }

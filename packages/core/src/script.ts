@@ -325,6 +325,95 @@ export function stepPrint(step: ScriptStep, merged: boolean): StepPrint {
   return { kind: 'output', commands }
 }
 
+/** A value `$NAME` expands to as one word, the same unquoted or in double quotes: no spaces, globs, `~` or expansions. */
+const PLAIN_VALUE = /^[A-Za-z0-9_/.,:@%+-][A-Za-z0-9_/.,:@%+=-]*$/u
+const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u
+/** Steps that may set or unset variables in ways not read here. */
+const SETS_VARIABLES = new Set(['read', 'unset', 'source', '.', 'eval', 'declare', 'typeset', 'local', 'readonly', 'getopts', 'mapfile', 'readarray', 'let', 'export'])
+
+/**
+ * The variables each step can rely on: what earlier steps set them to with
+ * a plain word (`S=/tmp/run;`, `export S=/tmp/run &&`), so that a filter can
+ * read `grep -rn TODO $S` as `grep -rn TODO /tmp/run`. A setting counts for a
+ * later step only when that step cannot run without it: it is the script's
+ * first step or follows `;`, or only `&&` joins lie between them. Any other
+ * way a step may set a name (`S=$(…)`, `read S`, `source`, a value with
+ * spaces) leaves the name unknown from there on. Nothing is run or changed:
+ * this is how a filter reads the steps, not how the shell runs them.
+ */
+export function stepVariables(steps: readonly ScriptStep[]): readonly ReadonlyMap<string, string>[] {
+  const known: { name: string; value: string; step: number }[] = []
+  const result: ReadonlyMap<string, string>[] = []
+  for (let index = 0; index < steps.length; index++) {
+    const holds = (step: number) => step === 0 || steps[step - 1]!.next === ';' || steps.slice(step, index).every(item => item.next === '&&')
+    const map = new Map<string, string>()
+    for (const item of known) if (holds(item.step)) map.set(item.name, item.value); else map.delete(item.name)
+    result.push(map)
+    const step = steps[index]!
+    const text = step.stages.map(stage => stage.text).join(' | ')
+    const forget = (name?: string) => {
+      for (let at = known.length - 1; at >= 0; at--) if (name === undefined || known[at]!.name === name) known.splice(at, 1)
+    }
+    const words = step.stages.length === 1 ? stageWords(step.stages[0]!.text)?.words : undefined
+    const assigns = words !== undefined && words.length > 0 && (words[0] === 'export' ? words.length > 1 && words.slice(1) : words)
+    if (assigns && assigns.every(word => /^[A-Za-z_][A-Za-z0-9_]*=/u.test(word))) {
+      for (const word of assigns) {
+        const at = word.indexOf('=')
+        const name = word.slice(0, at), value = word.slice(at + 1)
+        forget(name)
+        if (PLAIN_VALUE.test(value)) known.push({ name, value, step: index })
+      }
+      continue
+    }
+    // A step that is not only plain assignments: names it may set are unknown from here on
+    // (a pipeline's last stage too: zsh runs it in the shell itself, `… | read S`).
+    if (step.stages.some(stage => SETS_VARIABLES.has(/^\s*(\S+)/u.exec(stage.text)?.[1] ?? ''))) { forget(); continue }
+    for (const match of text.matchAll(/(?:^|[\s;])([A-Za-z_][A-Za-z0-9_]*)=/gu)) forget(match[1])
+  }
+  return result
+}
+
+/**
+ * `text` with `$NAME` and `${NAME}` replaced by the values `variables` knows,
+ * outside single quotes and escapes; any other expansion stays as written.
+ */
+export function expandVariables(text: string, variables: ReadonlyMap<string, string>): string {
+  if (variables.size === 0 || !text.includes('$')) return text
+  let result = ''
+  let quoted = false
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!
+    if (ch === '"') quoted = !quoted
+    if (ch === '\\') { result += text.slice(i, i + 2); i++; continue }
+    if (ch === "'" && !quoted) {
+      const close = text.indexOf("'", i + 1)
+      if (close < 0) return text
+      result += text.slice(i, close + 1); i = close; continue
+    }
+    if (ch === '$') {
+      const braced = /^\{([A-Za-z_][A-Za-z0-9_]*)\}/u.exec(text.slice(i + 1))
+      const bare = braced ? undefined : /^[A-Za-z_][A-Za-z0-9_]*/u.exec(text.slice(i + 1))
+      const name = braced?.[1] ?? bare?.[0]
+      if (name !== undefined && NAME.test(name) && variables.has(name)) {
+        result += variables.get(name)
+        i += braced ? braced[0].length : name.length
+        continue
+      }
+    }
+    result += ch
+  }
+  return result
+}
+
+/** The steps with each stage's text as filters read it: the variables earlier steps set (`stepVariables`) expanded. */
+export function readableSteps(steps: readonly ScriptStep[]): readonly ScriptStep[] {
+  const variables = stepVariables(steps)
+  return steps.map((step, index) => {
+    const stages = step.stages.map(stage => ({ ...stage, text: expandVariables(stage.text, variables[index]!) }))
+    return step.next === undefined ? { stages } : { stages, next: step.next }
+  })
+}
+
 /** Words that would see or change the marks `instrumentScript` adds, or the step function itself. */
 const NOT_INSTRUMENTED = [
   /\b(?:PIPESTATUS|pipestatus|BASH_COMMAND|xtrace|__tw_\w*)\b/u,

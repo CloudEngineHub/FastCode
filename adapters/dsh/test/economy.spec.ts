@@ -171,7 +171,7 @@ describe('DSH Token Economy', () => {
     const sessionOf = (id: string, header: Record<string, unknown>) => ({ agent: { session: { id, header: { cwd: '/nowhere', ...header } } } })
     const child = sessionOf('child-1', { parentSession: 'parent', origin: 'subagent', delegationDepth: 1 })
     const grandchild = sessionOf('grandchild-1', { parentSession: 'child-1', origin: 'subagent', delegationDepth: 2 })
-    for (const extra of [child, child, grandchild]) economy.postExecute(exec('pytest -v', extra), bashResult({ stdout: pytestOutput(60) }), accept)
+    for (const [i, extra] of [child, child, grandchild].entries()) economy.postExecute(exec('pytest -v', { ...extra, callId: `call-${i}` }), bashResult({ stdout: pytestOutput(60) }), accept)
     // One link per subagent session, kept under its parent.
     expect(journal().filter(record => record.type === 'session/subagent').map(record => [record.sessionId, record.childSessionId]))
       .toEqual([['child-1', 'grandchild-1'], ['parent', 'child-1']].sort())

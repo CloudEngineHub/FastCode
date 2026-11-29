@@ -13,6 +13,61 @@ allows it (in full on five, assisted on three), and self-evolving filters. (0.1.
   "tool output 1% shorter" even when the outputs it did shorten were 80%
   shorter. The tokens saved are unchanged. The jar's coins, the bar and the
   DeepSeek Harness toast follow it.
+- pytest 9 runs with subtests are filtered: the summary's
+  `26171 subtests passed` stopped the filter, so a 75 KB run passed
+  unshortened, and `-v` prints a test's name alone as its subtests start,
+  which now goes like a passing row.
+- pytest failures of one test function (subtests, parametrized cases)
+  repeat its source and arguments in every block. From the second block on,
+  the lines identical to the first one at the same place fold into
+  `[72 lines identical to the first failure omitted]`; headers and `E` lines
+  stay. On 22 failing subtests, 75 KB became 15 KB with every assertion kept.
+  In a `| tail` slice the whole blocks fold against the first whole one.
+- A pytest step whose exit status the output does not show (steps on lines
+  of their own, after `;`) is read by the status its summary line agrees
+  with, so it is filtered after the command too, not only when
+  `tokenwise run` marked the steps.
+- The recall tool also reads a command's output by the command that
+  produced it (`command: "python3 -m pytest -v"`), so the model can get what
+  a filter left out before any compaction, without an ID and without any
+  text added to the output. Any output TokenWise kept is found, shortened or
+  not, since the model cannot tell which were. The latest run of the command
+  in the conversation answers; a command TokenWise rewrote before it ran is
+  found as the agent wrote it; a command not found is answered with the ones
+  there are. `tokenwise recall --command` does the same in a shell. On pi the tool
+  is declared once an output was shortened, not only after a compaction.
+  In a test asking for the 17th and 23rd of 60 passing tests after
+  `pytest -v`, six of nine agents read them back this way.
+- pytest piped through a window that shows the whole run
+  (`pytest -v 2>&1 | tail -40` of a short run, `| head -100`,
+  `| sed -n '1,80p'`) is filtered as the run itself: the session banner
+  no longer counts as a diagnostics section, and the summary line tells
+  whether it passed, since the exit status is the window's. Before, such
+  output passed unshortened; agents pipe test runs like this often
+  (a real DeepSeek Harness run: 641 → 159 tokens, the failure kept verbatim).
+- OpenCode and pi: a conversation continued in a new process
+  (`opencode run --continue`, `pi -p --session-id`, a restart) no longer
+  journals its earlier file reads again. In a 14-turn session OpenCode had
+  journaled one read up to 12 times. The savings the card and the report
+  show count each tool call once, whatever any host journals.
+- Grok: output with colour codes is filtered. `ls` colours its names in
+  Grok's shell, and Grok shows the model the output without the codes; that
+  copy no longer matched what TokenWise checked it against, so every coloured
+  output was left whole.
+- A step that uses a variable an earlier step set is filtered:
+  `S=/tmp/run; ls -la $S; grep -rn TODO $S` reads as
+  `ls -la /tmp/run` and `grep -rn TODO /tmp/run`. Agents write this often,
+  and before, the `$S` stopped every filter. Only plain values
+  count (no spaces, globs, `~` or `$(…)`), and only where the step cannot run
+  without them (`a || S=x; ls $S` does not count). A name set any other way
+  (`read`, `source`, `S=$(pwd)`) is unknown from then on. The command still
+  runs exactly as written.
+- pytest options given in `PYTEST_ADDOPTS` are read instead of stopping the
+  filter: `PYTEST_ADDOPTS='-p no:cacheprovider' python3 -m pytest -v`, which
+  Codex writes, is filtered like `python3 -m pytest -v`. Live output there
+  (`-s`, `--capture=no`) or a value not written out (`"$OPTS"`) still leaves
+  the output whole, and in a compound command an earlier
+  `export PYTEST_ADDOPTS=…` counts too. Filter runtime `static-v18`.
 - Compound commands are filtered step by step: each step's part of the
   output goes through that step's own filter, and the command runs exactly
   as written. Where TokenWise runs the script (Codex, CodeBuddy, a wrapped
