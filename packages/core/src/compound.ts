@@ -156,25 +156,40 @@ function occurrences(text: string, literal: string): number {
  */
 function foundParts(steps: readonly ScriptStep[], prints: readonly StepPrint[], text: string, exitCode: number): readonly Part[] | undefined {
   const literal = (step: number) => { const print = prints[step]!; return print.kind === 'literal' ? print.text : undefined }
-  const anchors = prints.flatMap((_, step) => literal(step)?.trim() ? [{ step, text: literal(step)! }] : [])
+  // A status line (`echo "EXIT=$?"`) is a whole line of the text: from a line start to its newline, or the text's end.
+  const lines = (pattern: string) => new RegExp(`(?:^|(?<=\\n))${pattern}(?:\\n|$)`, 'gu')
+  type Anchor = { step: number; text: string; pattern: string | undefined }
+  const anchors = prints.flatMap((print, step): Anchor[] => print.kind === 'line' ? [{ step, text: `\u0000${print.pattern}`, pattern: print.pattern }]
+    : literal(step)?.trim() ? [{ step, text: literal(step)!, pattern: undefined }] : [])
   // Some hosts trim the output's final newline (Copilot): a literal line can end the text without its own.
   const trimmed = (value: string) => value.endsWith('\n') && !text.endsWith(value) && text.endsWith(value.slice(0, -1)) ? 1 : 0
   const found: { step: number; text: string; start: number; end: number }[] = []
   let position = 0
   for (const [index, anchor] of anchors.entries()) {
-    let at = text.indexOf(anchor.text, position)
-    let end = at + anchor.text.length
-    if (at < 0 && index === anchors.length - 1 && trimmed(anchor.text) === 1 && text.length - anchor.text.length + 1 >= position) {
-      at = text.length - anchor.text.length + 1
-      end = text.length
+    let at: number
+    let end: number
+    if (anchor.pattern !== undefined) {
+      const search = lines(anchor.pattern)
+      search.lastIndex = position
+      const match = search.exec(text)
+      at = match ? match.index : -1
+      end = match ? match.index + match[0].length : -1
+    } else {
+      at = text.indexOf(anchor.text, position)
+      end = at + anchor.text.length
+      if (at < 0 && index === anchors.length - 1 && trimmed(anchor.text) === 1 && text.length - anchor.text.length + 1 >= position) {
+        at = text.length - anchor.text.length + 1
+        end = text.length
+      }
     }
     if (at < 0) break
-    found.push({ ...anchor, start: at, end })
+    found.push({ step: anchor.step, text: anchor.text, start: at, end })
     position = end
   }
   // Each literal line appears only where it was found: no copy of a separator inside another step's output.
-  for (const value of new Set(anchors.map(anchor => anchor.text))) {
-    if (occurrences(text, value) + trimmed(value) !== found.filter(item => item.text === value).length) return undefined
+  for (const anchor of anchors) {
+    const count = anchor.pattern !== undefined ? [...text.matchAll(lines(anchor.pattern))].length : occurrences(text, anchor.text) + trimmed(anchor.text)
+    if (count !== found.filter(item => item.text === anchor.text).length) return undefined
   }
   const missing = anchors.length - found.length
   const lastFound = found.at(-1)?.step ?? -1

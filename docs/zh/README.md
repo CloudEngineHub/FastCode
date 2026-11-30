@@ -18,6 +18,15 @@
 
 <p align="center"><img src="../../media/images/savings-zh.png" alt="算法开发与调试（迭代式的问题修复与算法改进）最多节省 38% token；长程软件工程（跨大型多模块代码库的系统级工程）最多节省 50%；海量资料问答（对长文档与长历史的深度推理）最多节省 45%。自进化释放更多节省：TokenWise 从真实工作流中学习，随着使用，token 消耗再额外减少 27%。" width="100%"></p>
 
+## 📰 最新动态
+
+**2026-11-30**
+- **GitHub Copilot CLI 支持取回原文**：TokenWise 精简过的任何输出，Copilot 都能取回完整原文。
+- **支持 Vitest**：JavaScript / TypeScript 测试输出少用约 30% 的 token，每个失败都完整保留。
+- **覆盖更多命令写法**：agent 常用的更多命令写法都能精简。
+- **更聪明的取回**：agent 回看之前的输出时，得到更清楚的指引。
+- 修复若干 bug，提升稳定性。
+
 ## 为什么需要 TokenWise？
 
 **问题：AI agent 读进去的每个 token 都要付费，包括那些它根本用不上的。**

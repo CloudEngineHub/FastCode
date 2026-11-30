@@ -141,6 +141,14 @@ describe('recallFromJournal', () => {
     const kept = decision('s4', 'pytest -q | tail -60', 'kept as it was', '2026-11-29T14:00:00Z') as unknown as Record<string, unknown>
     store.records.push({ ...kept, outcome: 'passed', reason: 'no-filter-match', projected: undefined } as unknown as JournalRecord)
     expect(recallFromJournal({ command: 'pytest -q | tail -60' }, { ...base, sessionId: 's4' }).text).toBe('kept as it was')
+    // One it passed unchanged without keeping it (a short output): the model read all of it, and is told so.
+    store.records.push({ ...kept, sessionId: 's5', command: 'npx vitest run 2>&1 | tail -60', outcome: 'passed', reason: 'no-filter-match', projected: undefined,
+      raw: { sha256: 'y', bytes: 1415, tokens: 319, chars: 1273, stored: false } } as unknown as JournalRecord)
+    const whole = recallFromJournal({ command: 'npx vitest run 2>&1 | tail -60' }, { ...base, sessionId: 's5' })
+    expect(whole.ok).toBe(false)
+    expect(whole.text).toContain('TokenWise did not shorten the output of "npx vitest run 2>&1 | tail -60": what you read was all of it.')
+    expect(recallFromJournal({ command: 'npx vitest run 2>&1 | tail -60' }, { ...base, sessionId: null, readAll: () => store.records }).text)
+      .toContain('what you read was all of it')
     // A command TokenWise rewrote before it ran is found as the agent wrote it too.
     store.records.push(decision('s3', 'pytest --color=no -v', 'rewritten run', '2026-11-29T13:00:00Z'),
       { schemaVersion: 1, type: 'economy/command-rewrite', time: '2026-11-29T13:00:00Z', host: 'opencode', sessionId: 's3', callId: 'c-2026-11-29T13:00:00Z',
@@ -149,7 +157,7 @@ describe('recallFromJournal', () => {
     expect(recallFromJournal({ command: 'pytest --color=no -v' }, { ...base, sessionId: 's3' }).text).toBe('rewritten run')
     // Journaled under the observation it read and the session that owns it.
     const recalls = store.records.filter(record => record.type === 'shadow/recall') as unknown as { id: string; sessionId: string | null; outcome: string }[]
-    expect(recalls.map(record => [record.sessionId, record.outcome])).toEqual([['s1', 'returned'], ['s1', 'failed'], ['s1', 'failed'], ['s1', 'returned'], ['s2', 'returned'], ['s4', 'returned'], ['s3', 'returned'], ['s3', 'returned']])
+    expect(recalls.map(record => [record.sessionId, record.outcome])).toEqual([['s1', 'returned'], ['s1', 'failed'], ['s1', 'failed'], ['s1', 'returned'], ['s2', 'returned'], ['s4', 'returned'], ['s5', 'failed'], [null, 'failed'], ['s3', 'returned'], ['s3', 'returned']])
     expect(recalls[0]!.id).toMatch(/^o-[a-f0-9]{12}$/u)
   })
 

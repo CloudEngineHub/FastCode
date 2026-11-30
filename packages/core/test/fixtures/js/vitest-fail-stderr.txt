@@ -1,0 +1,769 @@
+Testing types with tsc and vue-tsc is an experimental feature.
+Breaking changes might not follow SemVer, please pin Vitest's version when using it.
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 35 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |runtime| src/sortedIndex.test.ts > array with single item > item larger than item in array
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ src/sortedIndex.test.ts:15:33
+     13|
+     14|   test("item larger than item in array", () => {
+     15|     expect(sortedIndex([0], 1)).toBe(1);
+       |                                 ^
+     16|   });
+     17|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/35]⎯
+
+ FAIL  |runtime| src/sortedIndex.test.ts > array with multiple values > item larger than all items in array
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ src/sortedIndex.test.ts:29:45
+     27|
+     28|   test("item larger than all items in array", () => {
+     29|     expect(sortedIndex([1, 2, 3, 4, 5], 6)).toBe(5);
+       |                                             ^
+     30|   });
+     31|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/35]⎯
+
+ FAIL  |runtime| src/sortedIndex.test.ts > array with duplicates > item larger than all items in array
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ src/sortedIndex.test.ts:43:45
+     41|
+     42|   test("item larger than all items in array", () => {
+     43|     expect(sortedIndex([1, 1, 1, 1, 1], 2)).toBe(5);
+       |                                             ^
+     44|   });
+     45|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/35]⎯
+
+ FAIL  |runtime| src/sortedIndex.test.ts > string array > item larger than all items in array
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ src/sortedIndex.test.ts:57:57
+     55|
+     56|   test("item larger than all items in array", () => {
+     57|     expect(sortedIndex(["a", "b", "c", "d", "e"], "z")).toBe(5);
+       |                                                         ^
+     58|   });
+     59|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/35]⎯
+
+ FAIL  |runtime| src/sortedIndexBy.test.ts > runtime correctness > array with single item > item larger than item in array
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ src/sortedIndexBy.test.ts:18:75
+     16|
+     17|     test("item larger than item in array", () => {
+     18|       expect(sortedIndexBy([{ age: 20 }], { age: 21 }, ({ age }) => ag…
+       |                                                                           ^
+     19|         1,
+     20|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/35]⎯
+
+ FAIL  |runtime| src/sortedIndexBy.test.ts > runtime correctness > array with multiple values > item larger than all items in array
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ src/sortedIndexBy.test.ts:48:9
+     46|           ({ age }) => age,
+     47|         ),
+     48|       ).toBe(5);
+       |         ^
+     49|     });
+     50|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/35]⎯
+
+ FAIL  |runtime| src/sortedIndexBy.test.ts > runtime correctness > array with duplicates > item larger than all items in array
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ src/sortedIndexBy.test.ts:80:9
+     78|           ({ age }) => age,
+     79|         ),
+     80|       ).toBe(5);
+       |         ^
+     81|     });
+     82|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/35]⎯
+
+ FAIL  |runtime| src/sortedIndexBy.test.ts > runtime correctness > string array > item larger than all items in array
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ src/sortedIndexBy.test.ts:124:9
+    122|           ({ name }) => name,
+    123|         ),
+    124|       ).toBe(5);
+       |         ^
+    125|     });
+    126|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/35]⎯
+
+ FAIL  |runtime| src/sortedIndexBy.test.ts > binary search correctness via indexed > before all
+AssertionError: expected [ undefined, 7, 3, 1, +0 ] to strictly equal [ undefined, 8, 4, 2, 1, +0 ]
+
+- Expected
++ Received
+
+  [
+    undefined,
+-   8,
+-   4,
+-   2,
++   7,
++   3,
+    1,
+    0,
+  ]
+
+ ❯ src/sortedIndexBy.test.ts:177:7
+    175|         ({ age }) => age,
+    176|       ),
+    177|     ).toStrictEqual([undefined, 8, 4, 2, 1, 0]);
+       |       ^
+    178|   });
+    179|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/35]⎯
+
+ FAIL  |runtime| src/sortedIndexBy.test.ts > binary search correctness via indexed > after all
+AssertionError: expected [ undefined, 7, 11, 13, 14 ] to strictly equal [ undefined, 8, 12, 14, 15 ]
+
+- Expected
++ Received
+
+  [
+    undefined,
+-   8,
+-   12,
++   7,
++   11,
++   13,
+    14,
+-   15,
+  ]
+
+ ❯ src/sortedIndexBy.test.ts:204:7
+    202|         ({ age }) => age,
+    203|       ),
+    204|     ).toStrictEqual([undefined, 8, 12, 14, 15]);
+       |       ^
+    205|   });
+    206|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/35]⎯
+
+ FAIL  |runtime| src/sortedIndexBy.test.ts > binary search correctness via indexed > inside the array
+AssertionError: expected [ undefined, 7, 3, 5, 6 ] to strictly equal [ undefined, 8, 4, 6, 5 ]
+
+- Expected
++ Received
+
+  [
+    undefined,
+-   8,
+-   4,
+-   6,
++   7,
++   3,
+    5,
++   6,
+  ]
+
+ ❯ src/sortedIndexBy.test.ts:231:7
+    229|         ({ age }) => age,
+    230|       ),
+    231|     ).toStrictEqual([undefined, 8, 4, 6, 5]);
+       |       ^
+    232|   });
+    233|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/35]⎯
+
+ FAIL  |runtime| src/sortedIndexBy.test.ts > binary search correctness via indexed > with duplicates
+AssertionError: expected [ undefined, 7, 3, 1, +0 ] to strictly equal [ undefined, 8, 4, 2, 1, +0 ]
+
+- Expected
++ Received
+
+  [
+    undefined,
+-   8,
+-   4,
+-   2,
++   7,
++   3,
+    1,
+    0,
+  ]
+
+ ❯ src/sortedIndexBy.test.ts:258:7
+    256|         ({ age }) => age,
+    257|       ),
+    258|     ).toStrictEqual([undefined, 8, 4, 2, 1, 0]);
+       |       ^
+    259|   });
+    260| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/35]⎯
+
+ FAIL  |runtime| src/sortedLastIndex.test.ts > array with single item > item larger than item in array
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ src/sortedLastIndex.test.ts:15:37
+     13|
+     14|   test("item larger than item in array", () => {
+     15|     expect(sortedLastIndex([0], 1)).toBe(1);
+       |                                     ^
+     16|   });
+     17|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/35]⎯
+
+ FAIL  |runtime| src/sortedLastIndex.test.ts > array with single item > item in array
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ src/sortedLastIndex.test.ts:19:37
+     17|
+     18|   test("item in array", () => {
+     19|     expect(sortedLastIndex([1], 1)).toBe(1);
+       |                                     ^
+     20|   });
+     21| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/35]⎯
+
+ FAIL  |runtime| src/sortedLastIndex.test.ts > array with multiple values > item larger than all items in array
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ src/sortedLastIndex.test.ts:29:49
+     27|
+     28|   test("item larger than all items in array", () => {
+     29|     expect(sortedLastIndex([1, 2, 3, 4, 5], 6)).toBe(5);
+       |                                                 ^
+     30|   });
+     31|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/35]⎯
+
+ FAIL  |runtime| src/sortedLastIndex.test.ts > array with duplicates > item larger than all items in array
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ src/sortedLastIndex.test.ts:43:49
+     41|
+     42|   test("item larger than all items in array", () => {
+     43|     expect(sortedLastIndex([1, 1, 1, 1, 1], 2)).toBe(5);
+       |                                                 ^
+     44|   });
+     45|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/35]⎯
+
+ FAIL  |runtime| src/sortedLastIndex.test.ts > array with duplicates > item in array
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ src/sortedLastIndex.test.ts:47:49
+     45|
+     46|   test("item in array", () => {
+     47|     expect(sortedLastIndex([1, 1, 1, 1, 1], 1)).toBe(5);
+       |                                                 ^
+     48|   });
+     49| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/35]⎯
+
+ FAIL  |runtime| src/sortedLastIndex.test.ts > string array > item larger than all items in array
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ src/sortedLastIndex.test.ts:57:61
+     55|
+     56|   test("item larger than all items in array", () => {
+     57|     expect(sortedLastIndex(["a", "b", "c", "d", "e"], "z")).toBe(5);
+       |                                                             ^
+     58|   });
+     59|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/35]⎯
+
+ FAIL  |runtime| src/sortedLastIndexBy.test.ts > runtime correctness > array with single item > item larger than item in array
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ src/sortedLastIndexBy.test.ts:20:9
+     18|       expect(
+     19|         sortedLastIndexBy([{ age: 20 }], { age: 21 }, ({ age }) => age…
+     20|       ).toBe(1);
+       |         ^
+     21|     });
+     22|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/35]⎯
+
+ FAIL  |runtime| src/sortedLastIndexBy.test.ts > runtime correctness > array with single item > item in array
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ src/sortedLastIndexBy.test.ts:26:9
+     24|       expect(
+     25|         sortedLastIndexBy([{ age: 21 }], { age: 21 }, ({ age }) => age…
+     26|       ).toBe(1);
+       |         ^
+     27|     });
+     28|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/35]⎯
+
+ FAIL  |runtime| src/sortedLastIndexBy.test.ts > runtime correctness > array with multiple values > item larger than all items in array
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ src/sortedLastIndexBy.test.ts:48:9
+     46|           ({ age }) => age,
+     47|         ),
+     48|       ).toBe(5);
+       |         ^
+     49|     });
+     50|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/35]⎯
+
+ FAIL  |runtime| src/sortedLastIndexBy.test.ts > runtime correctness > array with duplicates > item larger than all items in array
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ src/sortedLastIndexBy.test.ts:80:9
+     78|           ({ age }) => age,
+     79|         ),
+     80|       ).toBe(5);
+       |         ^
+     81|     });
+     82|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/35]⎯
+
+ FAIL  |runtime| src/sortedLastIndexBy.test.ts > runtime correctness > array with duplicates > item in array
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ src/sortedLastIndexBy.test.ts:90:9
+     88|           ({ age }) => age,
+     89|         ),
+     90|       ).toBe(5);
+       |         ^
+     91|     });
+     92|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/35]⎯
+
+ FAIL  |runtime| src/sortedLastIndexBy.test.ts > runtime correctness > string array > item larger than all items in array
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ src/sortedLastIndexBy.test.ts:124:9
+    122|           ({ name }) => name,
+    123|         ),
+    124|       ).toBe(5);
+       |         ^
+    125|     });
+    126|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/35]⎯
+
+ FAIL  |runtime| src/sortedLastIndexBy.test.ts > binary search correctness via indexed > before all
+AssertionError: expected [ undefined, 7, 3, 1, +0 ] to strictly equal [ undefined, 8, 4, 2, 1, +0 ]
+
+- Expected
++ Received
+
+  [
+    undefined,
+-   8,
+-   4,
+-   2,
++   7,
++   3,
+    1,
+    0,
+  ]
+
+ ❯ src/sortedLastIndexBy.test.ts:177:7
+    175|         ({ age }) => age,
+    176|       ),
+    177|     ).toStrictEqual([undefined, 8, 4, 2, 1, 0]);
+       |       ^
+    178|   });
+    179|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/35]⎯
+
+ FAIL  |runtime| src/sortedLastIndexBy.test.ts > binary search correctness via indexed > after all
+AssertionError: expected [ undefined, 7, 11, 13, 14 ] to strictly equal [ undefined, 8, 12, 14, 15 ]
+
+- Expected
++ Received
+
+  [
+    undefined,
+-   8,
+-   12,
++   7,
++   11,
++   13,
+    14,
+-   15,
+  ]
+
+ ❯ src/sortedLastIndexBy.test.ts:204:7
+    202|         ({ age }) => age,
+    203|       ),
+    204|     ).toStrictEqual([undefined, 8, 12, 14, 15]);
+       |       ^
+    205|   });
+    206|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/35]⎯
+
+ FAIL  |runtime| src/sortedLastIndexBy.test.ts > binary search correctness via indexed > inside the array
+AssertionError: expected [ undefined, 7, 3, 5, 6 ] to strictly equal [ undefined, 8, 4, 6, 7 ]
+
+- Expected
++ Received
+
+  [
+    undefined,
+-   8,
+-   4,
+-   6,
+    7,
++   3,
++   5,
++   6,
+  ]
+
+ ❯ src/sortedLastIndexBy.test.ts:231:7
+    229|         ({ age }) => age,
+    230|       ),
+    231|     ).toStrictEqual([undefined, 8, 4, 6, 7]);
+       |       ^
+    232|   });
+    233|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/35]⎯
+
+ FAIL  |runtime| src/sortedLastIndexBy.test.ts > binary search correctness via indexed > with duplicates
+AssertionError: expected [ undefined, 7, 3, 5, 6 ] to strictly equal [ undefined, 8, 4, 6, 7 ]
+
+- Expected
++ Received
+
+  [
+    undefined,
+-   8,
+-   4,
+-   6,
+    7,
++   3,
++   5,
++   6,
+  ]
+
+ ❯ src/sortedLastIndexBy.test.ts:258:7
+    256|         ({ age }) => age,
+    257|       ),
+    258|     ).toStrictEqual([undefined, 8, 4, 6, 7]);
+       |       ^
+    259|   });
+    260| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/35]⎯
+
+ FAIL  |runtime| src/internal/binarySearchCutoffIndex.test.ts > runtime correctness > single value, always true
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ src/internal/binarySearchCutoffIndex.test.ts:14:54
+     12|
+     13|   test("single value, always true", () => {
+     14|     expect(binarySearchCutoffIndex([1], () => true)).toBe(1);
+       |                                                      ^
+     15|   });
+     16|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[29/35]⎯
+
+ FAIL  |runtime| src/internal/binarySearchCutoffIndex.test.ts > runtime correctness > multiple values, always true
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ src/internal/binarySearchCutoffIndex.test.ts:22:66
+     20|
+     21|   test("multiple values, always true", () => {
+     22|     expect(binarySearchCutoffIndex([1, 2, 3, 4, 5], () => true)).toBe(…
+       |                                                                  ^
+     23|   });
+     24|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[30/35]⎯
+
+ FAIL  |runtime| src/internal/binarySearchCutoffIndex.test.ts > binary search correctness via the index > after 0 items
+AssertionError: expected [ 7, 3, 1, +0 ] to strictly equal [ 8, 4, 2, 1, +0 ]
+
+- Expected
++ Received
+
+  [
+-   8,
+-   4,
+-   2,
++   7,
++   3,
+    1,
+    0,
+  ]
+
+ ❯ src/internal/binarySearchCutoffIndex.test.ts:59:7
+     57|         (_, index) => index < 0,
+     58|       ),
+     59|     ).toStrictEqual([8, 4, 2, 1, 0]);
+       |       ^
+     60|   });
+     61|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[31/35]⎯
+
+ FAIL  |runtime| src/internal/binarySearchCutoffIndex.test.ts > binary search correctness via the index > after 4 items
+AssertionError: expected [ 7, 3, 5, 4 ] to strictly equal [ 8, 4, 2, 3 ]
+
+- Expected
++ Received
+
+  [
+-   8,
+-   4,
+-   2,
++   7,
+    3,
++   5,
++   4,
+  ]
+
+ ❯ src/internal/binarySearchCutoffIndex.test.ts:85:7
+     83|         (_, index) => index < 4,
+     84|       ),
+     85|     ).toStrictEqual([8, 4, 2, 3]);
+       |       ^
+     86|   });
+     87|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[32/35]⎯
+
+ FAIL  |runtime| src/internal/binarySearchCutoffIndex.test.ts > binary search correctness via the index > after 8 items
+AssertionError: expected [ 7, 11, 9, 8 ] to strictly equal [ 8, 4, 6, 7 ]
+
+- Expected
++ Received
+
+  [
+-   8,
+-   4,
+-   6,
+    7,
++   11,
++   9,
++   8,
+  ]
+
+ ❯ src/internal/binarySearchCutoffIndex.test.ts:111:7
+    109|         (_, index) => index < 8,
+    110|       ),
+    111|     ).toStrictEqual([8, 4, 6, 7]);
+       |       ^
+    112|   });
+    113|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[33/35]⎯
+
+ FAIL  |runtime| src/internal/binarySearchCutoffIndex.test.ts > binary search correctness via the index > after 12 items
+AssertionError: expected [ 7, 11, 13, 12 ] to strictly equal [ 8, 12, 10, 11 ]
+
+- Expected
++ Received
+
+  [
+-   8,
+-   12,
+-   10,
++   7,
+    11,
++   13,
++   12,
+  ]
+
+ ❯ src/internal/binarySearchCutoffIndex.test.ts:137:7
+    135|         (_, index) => index < 12,
+    136|       ),
+    137|     ).toStrictEqual([8, 12, 10, 11]);
+       |       ^
+    138|   });
+    139|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[34/35]⎯
+
+ FAIL  |runtime| src/internal/binarySearchCutoffIndex.test.ts > binary search correctness via the index > after 20 items
+AssertionError: expected [ 7, 11, 13, 14 ] to strictly equal [ 8, 12, 14, 15 ]
+
+- Expected
++ Received
+
+  [
+-   8,
+-   12,
++   7,
++   11,
++   13,
+    14,
+-   15,
+  ]
+
+ ❯ src/internal/binarySearchCutoffIndex.test.ts:163:7
+    161|         (_, index) => index < 20,
+    162|       ),
+    163|     ).toStrictEqual([8, 12, 14, 15]);
+       |       ^
+    164|   });
+    165| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[35/35]⎯
+

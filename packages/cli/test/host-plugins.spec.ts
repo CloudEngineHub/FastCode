@@ -17,6 +17,8 @@ describe('GitHub Copilot CLI plugin layout', () => {
     // Copilot reads .github/plugin/marketplace.json before .claude-plugin/ (seen on 1.0.103), so it finds its own plugin.
     expect(json('.github/plugin/marketplace.json')).toMatchObject({ name: 'tokenwise', plugins: [{ name: 'tokenwise', source: './adapters/copilot', version }] })
     expect(json('adapters/copilot/plugin.json')).toMatchObject({ name: 'tokenwise', version, hooks: 'hooks.json' })
+    // Copilot loads a plugin's .mcp.json and names the tool <server>-<tool>: tokenwise-tokenwise_recall.
+    expect(json('adapters/copilot/.mcp.json').mcpServers).toEqual({ tokenwise: { type: 'local', command: 'tokenwise', args: ['mcp', '--host', 'copilot'], tools: ['*'] } })
     const hooks = json('adapters/copilot/hooks.json')
     expect(hooks.version).toBe(1)
     expect(hooks.hooks.postToolUse).toEqual(copilot('tokenwise hook copilot'))

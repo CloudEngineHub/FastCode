@@ -19,7 +19,7 @@
  */
 import {
   RECALL_TOOL_DESCRIPTION, RECALL_TOOL_NAME, SHADOW_SUMMARY_INSTRUCTION, callLabel, checkpointRecord, cutNote, externalizeCut,
-  fitCheckpoint, planShadow, recallIndex, recallObservation, referenceIndex, renderCheckpoint, renderRecall,
+  fitCheckpoint, planShadow, recallIndex, recallObservation, unshortenedCommands, referenceIndex, renderCheckpoint, renderRecall,
 } from '@tokenwise/mechanisms'
 import type { RecallResult, ShadowMessage, ShadowPlan } from '@tokenwise/mechanisms'
 import type { ArtifactPort, EconomyRecord, JournalPort, JournalRecord, MechanismMode, ShadowReference } from '@tokenwise/protocol'
@@ -278,7 +278,8 @@ export function createDshShadow(options: DshShadowOptions): DshShadow {
     recall(session, args, callId) {
       const index = recallIndex(options.read(session.id))
       const input = (args ?? {}) as { observation_id?: unknown; command?: unknown; query?: unknown; line?: unknown; original?: unknown }
-      const result = recallObservation(input, { lookup: id => index.get(id), artifacts: options.artifacts(), keys: () => index.keys() })
+      const result = recallObservation(input, { lookup: id => index.get(id), artifacts: options.artifacts(), keys: () => index.keys(),
+        unshortened: key => unshortenedCommands(options.read(session.id)).has(key) })
       const id = (result.ok ? result.id : undefined) ?? (typeof input.observation_id === 'string' ? input.observation_id.trim() : '')
       const text = renderRecall(id, result)
       append({ schemaVersion: 1, type: 'shadow/recall', time: time(), host: options.host, sessionId: session.id, callId,

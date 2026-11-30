@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "tokenwise": {
+      "type": "local",
+      "command": "tokenwise",
+      "args": ["mcp", "--host", "copilot"],
+      "tools": ["*"]
+    }
+  }
+}

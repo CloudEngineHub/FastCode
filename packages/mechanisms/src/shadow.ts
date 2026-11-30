@@ -449,6 +449,8 @@ export function recallObservation(args: RecallArguments, options: {
   readonly wholeBytes?: number
   /** The keys the lookup knows (`commandKey`s among them): a command not found is answered with the ones there are. */
   readonly keys?: () => Iterable<string>
+  /** A command (`commandKey`) that ran here and whose output TokenWise passed on as it was, so the model read all of it. */
+  readonly unshortened?: (key: string) => boolean
 }): RecallResult {
   const given = typeof args.observation_id === 'string' ? args.observation_id.trim() : ''
   const command = !given && typeof args.command === 'string' ? args.command.trim() : ''
@@ -456,6 +458,10 @@ export function recallObservation(args: RecallArguments, options: {
   const reference = options.lookup(given || commandKey(command))
   if (!reference) {
     if (given) return { ok: false, error: `unknown observation_id ${given}; use one listed in the observation catalog` }
+    if (options.unshortened?.(commandKey(command))) {
+      return { ok: false, error: `TokenWise did not shorten the output of ${JSON.stringify(command)}: what you read was all of it. `
+        + 'Lines the command itself left out (with | tail, | head or | grep) were never printed, so nothing has them' }
+    }
     const known = [...options.keys?.() ?? []].filter(key => key.startsWith('command:')).map(key => key.slice('command:'.length)).slice(-5)
     return { ok: false, error: `TokenWise kept no output of ${JSON.stringify(command)} in this conversation; pass the command exactly as it was run`
       + (known.length ? `. Commands it kept here: ${known.map(item => JSON.stringify(item)).join(', ')}` : '') }
@@ -571,6 +577,29 @@ export function economyReference(record: EconomyRecord): ShadowReference | undef
   const call = callLabel(record.command)
   const original = { sha256: record.raw.sha256, bytes: record.raw.bytes }
   return { id: referenceId(record.raw.sha256), ...original, tool: record.tool, callId: record.callId, excerpt: '', ...call ? { call } : {}, original }
+}
+
+/** The commands (`commandKey`) whose latest output here TokenWise passed on unchanged (as the agent wrote them, too). */
+export function unshortenedCommands(records: Iterable<{ type: string }>): Set<string> {
+  const list = [...records]
+  const written = new Map<string, string>()
+  for (const record of list) {
+    const rewrite = record as { type: string; callId?: string | null; original?: unknown }
+    if (rewrite.type === 'economy/command-rewrite' && rewrite.callId && typeof rewrite.original === 'string') written.set(rewrite.callId, rewrite.original)
+  }
+  const latest = new Map<string, { time: string; whole: boolean }>()
+  for (const record of list) {
+    if (record.type !== 'economy/decision') continue
+    const decision = record as EconomyRecord
+    const time = decision.time ?? ''
+    const original = decision.callId ? written.get(decision.callId) : undefined
+    for (const command of original === undefined ? [decision.command] : [decision.command, original]) {
+      const key = commandKey(command)
+      const seen = latest.get(key)
+      if (!seen || time >= seen.time) latest.set(key, { time, whole: decision.outcome !== 'projected' })
+    }
+  }
+  return new Set([...latest].filter(([, value]) => value.whole).map(([key]) => key))
 }
 
 /**

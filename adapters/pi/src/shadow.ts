@@ -11,7 +11,7 @@ import { compact } from '@earendil-works/pi-coding-agent'
 import type { ExtensionAPI, ExtensionContext, SessionBeforeCompactEvent, SessionEntry } from '@earendil-works/pi-coding-agent'
 import type { TSchema } from '@earendil-works/pi-ai'
 import {
-  RECALL_PROMPT_SNIPPET, RECALL_TOOL_DESCRIPTION, RECALL_TOOL_NAME, SHADOW_SUMMARY_INSTRUCTION, callLabel, checkpointAdmitted, checkpointRecord, fitCheckpoint, planShadow, recallIndex, recallObservation,
+  RECALL_PROMPT_SNIPPET, RECALL_TOOL_DESCRIPTION, RECALL_TOOL_NAME, SHADOW_SUMMARY_INSTRUCTION, callLabel, checkpointAdmitted, checkpointRecord, fitCheckpoint, planShadow, recallIndex, recallObservation, unshortenedCommands,
   renderCheckpoint, renderRecall,
 } from '@tokenwise/mechanisms'
 import type { ShadowMessage } from '@tokenwise/mechanisms'
@@ -140,7 +140,8 @@ export function registerLightShadow(pi: ExtensionAPI, options: PiShadowOptions):
       // Outputs Economy shortened are reachable by the ID its hint names, before any compaction.
       const lookup = (id: string) => references.get(id) ?? (sessionId ? (journal ??= recallIndex(options.read(sessionId))).get(id) : undefined)
       const result = recallObservation(args, { lookup, artifacts: options.artifacts,
-        keys: () => sessionId ? (journal ??= recallIndex(options.read(sessionId))).keys() : [] })
+        keys: () => sessionId ? (journal ??= recallIndex(options.read(sessionId))).keys() : [],
+        unshortened: key => sessionId !== undefined && sessionId !== null && unshortenedCommands(options.read(sessionId)).has(key) })
       const id = (result.ok ? result.id : undefined) ?? (typeof args.observation_id === 'string' ? args.observation_id.trim() : '')
       const text = renderRecall(id, result)
       append({ schemaVersion: 1, type: 'shadow/recall', time: time(), host: options.host, sessionId: options.sessionId(ctx), callId: toolCallId,

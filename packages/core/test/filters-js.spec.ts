@@ -32,7 +32,7 @@ function keepsAllBut(raw: string, text: string, removed: RegExp) {
 const unpadded = (text: string) => text.replace(/ {2,}/gu, ' ')
 
 describe('jest and vitest', () => {
-  const PASSING = /^ +[✓√] |^PASS /u
+  const PASSING = /^ +[✓√] |^PASS |^⎯{3}/u
 
   it('folds the passing rows of a failing verbose Vitest run, keeping every failure, skip, frame and the summary', () => {
     const raw = real('vitest-verbose-fail.txt')
@@ -42,18 +42,53 @@ describe('jest and vitest', () => {
     expect(out.text).toContain('[12 passing tests omitted]\n')
     expect(out.text).toContain(' ↓ src/broken.test.ts > broken > is skipped\n')
     expect(out.text).toContain('      Tests  2 failed | 19 passed | 1 skipped (22)\n')
+    // Verbose rows name the whole path, so none is folded as a repeat of a FAIL header.
+    expect(out.text).toContain(' × src/broken.test.ts > broken > throws')
+    expect(out.text).toContain('\n⎯⎯ Failed Tests 2 ⎯⎯\n')
     keepsAllBut(raw, out.text, PASSING)
     expect(out.text.length).toBeLessThan(raw.length * 0.7)
   })
 
-  it('folds a verbose passing run with its counts, and leaves Vitest 5\'s compact default report alone', () => {
+  it('folds a verbose passing run with its counts, and leaves Vitest 5\'s compact passing report alone', () => {
     const raw = real('vitest-verbose-pass.txt')
     const out = jsTestFilter.project({ command: 'npx vitest run --reporter=verbose', stdout: raw, exitCode: 0 })!
     expect(out).toContain('[18 passing tests omitted]\n\n Test Files  6 passed (6)\n      Tests  18 passed (18)\n')
     keepsAllBut(raw, out, PASSING)
     // Vitest 5 prints no passing rows outside verbose mode: nothing to fold.
     expect(jsTestFilter.project({ command: 'npx vitest run', stdout: real('vitest-pass.txt'), exitCode: 0 })).toBeUndefined()
-    expect(jsTestFilter.project({ command: 'npx vitest run', stdout: real('vitest-fail.txt'), exitCode: 1 })).toBeUndefined()
+  })
+
+  it('folds the failing rows that Failed Tests repeats and shortens Vitest\'s rules, keeping every failure block', () => {
+    const raw = real('vitest-fail.txt')
+    const out = jsTestFilter.project({ command: 'npx vitest run', stdout: raw, exitCode: 1 })!
+    expect(out).toContain(' ❯ src/broken.test.ts (4 tests | 2 failed | 1 skipped) 6ms\n[2 failing tests omitted: each is under Failed Tests below]\n\n⎯⎯ Failed Tests 2 ⎯⎯\n')
+    expect(out).toContain('\n⎯⎯[1/2]⎯\n')
+    keepsAllBut(raw, out, /^ +× |^ {3}❯ broken \(4\)$|^⎯{3}/u)
+  })
+
+  it('on a run of 35 failures in five files, keeps every block and frame and cuts a third of the tokens', () => {
+    const raw = real('vitest-fail-many.txt')
+    const out = projectStaticFilter({ command: 'npx vitest run --project runtime', stdout: raw, exitCode: 1 })!
+    expect(out.filter).toBe('js-test')
+    expect(out.text).toContain(' ❯ |runtime| src/sortedIndex.test.ts (14 tests | 4 failed) 13ms\n[4 failing tests omitted: each is under Failed Tests below]\n')
+    expect(out.text.match(/^ FAIL {2}/gmu)).toHaveLength(35)
+    expect(out.text).toContain('\n⎯⎯[35/35]⎯\n')
+    keepsAllBut(raw, out.text, /^ +× |^ {3,}❯ .+ \(\d+\)$|^⎯{3}/u)
+    // One character but about three tokens each: 12% fewer characters, 31% fewer tokens (o200k, 8,651 → 5,993).
+    expect(out.text.length).toBeLessThan(raw.length * 0.9)
+    expect((raw.match(/⎯/gu)?.length ?? 0) - (out.text.match(/⎯/gu)?.length ?? 0)).toBeGreaterThan(700)
+  })
+
+  it('reads Vitest\'s failure blocks alone, as on stderr where a host keeps the streams apart', () => {
+    const raw = real('vitest-fail-stderr.txt')
+    const out = projectStaticFilter({ command: 'npx vitest run --project runtime', stdout: raw, exitCode: 1 })!
+    expect(out.filter).toBe('js-test')
+    expect(out.text).toContain('⎯⎯ Failed Tests 35 ⎯⎯\n')
+    expect(out.text.match(/^ FAIL {2}/gmu)).toHaveLength(35)
+    keepsAllBut(raw, out.text, /^⎯{3}/u)
+    expect(mayProject('npx vitest run')).toBe(true)
+    // Only Vitest's own report: a Failed Tests rule without a FAIL header is not it.
+    expect(jsTestFilter.project({ command: 'npx vitest run', stdout: '⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯\nsomething else\n', exitCode: 1 })).toBeUndefined()
   })
 
   // Synthetic, in Vitest 2's default (non-TTY) layout: one row per test file.

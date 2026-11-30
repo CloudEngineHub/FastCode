@@ -16,7 +16,7 @@
  */
 import type { ArtifactPort, EconomyRecord, JournalPort, JournalRecord, ShadowRecallRecord, ShadowReference } from '@tokenwise/protocol'
 import {
-  callLabel, checkpointAdmitted, checkpointRecord, fitCheckpoint, planShadow, recallIndex, recallObservation, referenceId, referenceIndex, renderCatalog, renderCheckpoint, renderRecall,
+  callLabel, checkpointAdmitted, checkpointRecord, fitCheckpoint, planShadow, recallIndex, recallObservation, unshortenedCommands, referenceId, referenceIndex, renderCatalog, renderCheckpoint, renderRecall,
 } from './shadow.ts'
 import type { RecallArguments, ShadowMessage, ShadowPlan } from './shadow.ts'
 
@@ -206,7 +206,12 @@ export function recallFromJournal(args: RecallArguments, options: {
     return found
   }
   // In a shell the model pipes the text through grep, head or tail itself: a window would hide what it looks for.
-  const result = recallObservation(args, { lookup, artifacts: options.artifacts, keys: () => session.keys(), ...options.via === 'command' ? { wholeBytes: SHELL_RECALL_WHOLE_BYTES } : {} })
+  const unshortened = (key: string) => {
+    if (options.sessionId) return unshortenedCommands(options.read(options.sessionId)).has(key)
+    if (options.sessionHint !== undefined && unshortenedCommands(options.read(options.sessionHint)).has(key)) return true
+    return options.readAll !== undefined && unshortenedCommands(all ??= options.readAll()).has(key)
+  }
+  const result = recallObservation(args, { lookup, artifacts: options.artifacts, keys: () => session.keys(), unshortened, ...options.via === 'command' ? { wholeBytes: SHELL_RECALL_WHOLE_BYTES } : {} })
   const id = (result.ok ? result.id : undefined) ?? (typeof args.observation_id === 'string' ? args.observation_id.trim() : '')
   const text = renderRecall(id, result, options.via)
   if (options.journal) {

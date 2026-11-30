@@ -18,6 +18,15 @@
 
 <p align="center"><img src="media/images/savings.png" alt="Algorithm development and debugging (iterative bug fixing and algorithm improvement): up to 38% fewer tokens. Long-horizon software engineering (system-level engineering across large multi-module codebases): up to 50% fewer tokens. Large-context Q&amp;A (deep reasoning over long documents and histories): up to 45% fewer tokens. Self-evolution unlocks more savings: TokenWise learns from real workflows and reduces token usage by an additional 27% over time." width="100%"></p>
 
+## 📰 News
+
+**2026-11-30**
+- **Recall for GitHub Copilot CLI**: Copilot can pull up the full original of any output TokenWise trimmed.
+- **Vitest support**: JavaScript and TypeScript test runs use about 30% fewer tokens, with every failure kept.
+- **Wider command coverage**: more of the command styles agents write are trimmed.
+- **Smarter recall**: clearer guidance whenever an agent looks back at earlier output.
+- Bug fixes and stability improvements.
+
 ## Why TokenWise?
 
 **The Problem: AI agents pay for every token they read—even the ones they do not need.**
@@ -188,7 +197,7 @@ tokenwise run -c 'cargo test'
 | Codex 0.162+ | hooks; the catalog follows Codex's own summary | `$tokenwise learn` |
 | CodeBuddy 2.175+ | hooks and a mod that rewrites the stored summary | `/tokenwise:learn` |
 | Grok Build 1.0+ | hooks; the catalog follows Grok's own summary | `/tokenwise:learn` |
-| GitHub Copilot CLI 1.0+ | hooks; shell output only (Copilot compacts with its own summary) | `tokenwise learn` |
+| GitHub Copilot CLI 1.0+ | hooks; recall over MCP (Copilot compacts with its own summary) | `tokenwise learn` |
 | Any agent or shell | `tokenwise run`, recall over MCP | `tokenwise learn` |
 
 Every agent also gets the `tokenwise` skill: `/tokenwise`, `$tokenwise` in Codex,

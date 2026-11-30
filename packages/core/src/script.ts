@@ -301,6 +301,40 @@ export type StepPrint =
   | { readonly kind: 'literal'; readonly text: string }
   /** Output not known before it runs. `commands`: what a filter may read it as, best first. */
   | { readonly kind: 'output'; readonly commands: readonly string[] }
+  /** One line known but for exit statuses (`echo "EXIT=$?"`): `pattern` (a RegExp source) matches it, without its newline. */
+  | { readonly kind: 'line'; readonly pattern: string }
+
+/** An exit status in an `echo`: `$?`, `${PIPESTATUS[0]}`, or zsh's `${pipestatus[1]}`, either with a `:-` fallback of another. */
+const STATUS = /^(?:\$\?|\$\{(?:PIPESTATUS|pipestatus)\[\d+\](?::-(?:\$\?|\d+|\$\{(?:PIPESTATUS|pipestatus)\[\d+\]\}))?\})/u
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/gu, '\\$&')
+
+/**
+ * `echo` of words and exit statuses, plain or in double quotes (`echo exit $?`, `echo "EXIT=${PIPESTATUS[0]}"`): the
+ * pattern of the one line it prints, a status read as any digits (or none). Anything else in it is not read.
+ */
+function statusLine(text: string): string | undefined {
+  const match = /^echo\s+(.+)$/u.exec(text)
+  if (!match || /^-/u.test(match[1]!)) return undefined
+  const source = match[1]!.trimEnd()
+  const words: string[] = []
+  let word = ''
+  let quoted = false
+  let statuses = 0
+  for (let i = 0; i < source.length;) {
+    const ch = source[i]!
+    if (ch === '$') {
+      const status = STATUS.exec(source.slice(i))?.[0]
+      if (status === undefined) return undefined
+      word += '\\d*'; i += status.length; statuses++
+    } else if (ch === '"') { quoted = !quoted; i++ }
+    else if (!quoted && /\s/u.test(ch)) { if (word !== '') words.push(word); word = ''; while (/\s/u.test(source[i] ?? '')) i++ }
+    else if (quoted ? /[`\\!]/u.test(ch) : !/[A-Za-z0-9_=:./,@%+-]/u.test(ch)) return undefined
+    else { word += escaped(ch); i++ }
+  }
+  if (quoted || statuses === 0) return undefined
+  if (word !== '') words.push(word)
+  return words.join(' ')
+}
 
 /**
  * What a step prints, read with stderr in the same output (`merged`) or
@@ -318,6 +352,9 @@ export function stepPrint(step: ScriptStep, merged: boolean): StepPrint {
       if (literal !== undefined) return !shown(words.out) ? { kind: 'quiet' } : words.out === 'out' ? { kind: 'literal', text: literal } : { kind: 'output', commands: [] }
       if (quietBuiltin(words.words) || !shown(words.out) && !shown(words.err)) return { kind: 'quiet' }
     }
+    // `pwd` prints one absolute path.
+    const line = words === undefined ? statusLine(first.text) : words.out === 'out' && words.words.length === 1 && words.words[0] === 'pwd' ? '/[^\\n]*' : undefined
+    if (line !== undefined) return { kind: 'line', pattern: line }
     return { kind: 'output', commands: [first.text] }
   }
   const text = step.stages.map(stage => stage.text).join(' | ')

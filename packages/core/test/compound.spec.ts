@@ -53,6 +53,17 @@ describe('script steps', () => {
     }
   })
 
+  it('reads an echo of exit statuses, and pwd, as one line it can find', () => {
+    expect(print('echo "EXIT_CODE=${PIPESTATUS[0]:-${pipestatus[1]}}"')).toEqual({ kind: 'line', pattern: 'EXIT_CODE=\\d*' })
+    expect(print('echo exit $?')).toEqual({ kind: 'line', pattern: 'exit \\d*' })
+    expect(print('echo "rc: $? (${PIPESTATUS[1]})"')).toEqual({ kind: 'line', pattern: 'rc: \\d* \\(\\d*\\)' })
+    expect(print('pwd')).toEqual({ kind: 'line', pattern: '/[^\\n]*' })
+    // Other expansions, options and redirections: unknown output.
+    for (const other of ['echo "EXIT=$(date)"', 'echo "$HOME $?"', 'echo -n $?', 'echo $? > status', 'echo `x` $?']) {
+      expect(print(other).kind, other).toBe('output')
+    }
+  })
+
   it('reads a pipeline as its first stage only when the rest shows the start unchanged', () => {
     expect(print('git log | head -n 20')).toEqual({ kind: 'output', commands: ['git log | head -n 20', 'git log'] })
     expect(print('git log | cat')).toEqual({ kind: 'output', commands: ['git log | cat', 'git log'] })
@@ -152,6 +163,22 @@ describe('compound commands, found in the output', () => {
     const script = `cd /work\n${pytest.command}\necho "== listing"\n${listing.command}`
     const decision = decide(script, `${pytest.stdout}== listing\n${listing.stdout}`, 0)
     expect(decision.kind === 'project' && decision.text).toBe(`${alone(pytest)}== listing\n${alone(listing)}`)
+  })
+
+  it('finds a step\'s part before an echo of its status, and after pwd', () => {
+    const tests = 'npx vitest run --project runtime'
+    const raw = readFileSync(new URL('fixtures/js/vitest-fail-many.txt', import.meta.url), 'utf8')
+    const vitest = projectStaticFilter({ command: tests, stdout: raw, exitCode: 1 })!.text
+    // Grok's: the status is the pipeline's first, which only PIPESTATUS shows; pwd's line before it.
+    const grok = `cd packages/remeda && pwd && ${tests} 2>&1 | tee /tmp/vitest.log; echo "EXIT_CODE=\${PIPESTATUS[0]:-\${pipestatus[1]}}"`
+    const decision = decide(grok, `/repo/packages/remeda\n${raw}EXIT_CODE=1\n`, 0)
+    expect(decision.kind === 'project' && decision.text).toBe(`/repo/packages/remeda\n${vitest}EXIT_CODE=1\n`)
+    // The host trimmed the final newline.
+    const trimmed = decide(`${tests}; echo exit $?`, `${raw}exit 1`, 0)
+    expect(trimmed.kind === 'project' && trimmed.text).toBe(`${vitest}exit 1`)
+    // The line twice, or a line the step itself may print: not found.
+    expect(decide(`${tests}; echo "EXIT=$?"`, `${raw}EXIT=1\nEXIT=1\n`, 0).kind).toBe('pass')
+    expect(decide(`pwd; ${tests}`, `/repo\n/repo/other\n${raw}`, 0).kind).toBe('pass')
   })
 
   it('cuts a blank echo off the step next to it', () => {

@@ -40,8 +40,14 @@ Verified against Copilot CLI 1.0.103 in `copilot -p`:
 - At the start of a session a `sessionStart` hook says, as a line in Copilot's
   timeline, when the `tokenwise` command is missing, when a command keeps
   coming back long, and when a learning run finished.
+- The plugin's MCP server (`.mcp.json`) offers `tokenwise-tokenwise_recall`:
+  the model reads again the full output of a command TokenWise shortened, by
+  the command as it ran (or by an observation id). Verified on Copilot 1.0.107:
+  asked for the 17th and 23rd names in a `pytest -v` run whose passing rows
+  TokenWise had folded, Copilot recalled the run and named both, in three
+  conversations of three.
 - No Copilot hook lets anything into a compaction, so Copilot compacts with its
-  own summary; TokenWise's originals stay readable with `tokenwise show`.
+  own summary; the recall tool and `tokenwise show` still read the originals.
 - Copilot cannot be the learner; `tokenwise learn --learner <another agent>`
   learns from Copilot's recorded output as well.
 

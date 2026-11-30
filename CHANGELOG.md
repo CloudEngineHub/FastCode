@@ -13,6 +13,26 @@ allows it (in full on five, assisted on three), and self-evolving filters. (0.1.
   "tool output 1% shorter" even when the outputs it did shorten were 80%
   shorter. The tokens saved are unchanged. The jar's coins, the bar and the
   DeepSeek Harness toast follow it.
+- Copilot has the recall tool: the plugin's MCP server offers
+  `tokenwise_recall`, so when a shortened output lacks a line the model needs
+  it reads the original by the command instead of guessing or re-running.
+- Vitest runs that fail are shortened. Its `⎯` rules cost about three
+  tokens a character, and between 35 failure blocks they were 31% of a run;
+  they become two characters. The tree of failing rows above Failed Tests,
+  which the section repeats header by header, becomes a note. Every failure
+  block and code frame stays: 8,651 tokens became 5,993. Where a host keeps
+  stderr apart (`tokenwise run`), the failure blocks, which Vitest prints
+  there alone, are recognized too. (RTK 0.49 cannot parse Vitest 5's report
+  and passes on three lines with no failure in them.)
+- A step that echoes its exit status (`cmd; echo "exit=$?"`,
+  `cmd | tee log; echo "EXIT=${PIPESTATUS[0]}"`) or a `pwd` no longer stops
+  a compound command from being filtered: each prints one line that is found
+  in the output, once, like a literal `echo`. A failing Vitest run that Grok
+  ran this way had passed unshortened (5,047 tokens).
+- Recall by command says so when TokenWise passed that output on unchanged:
+  the model read all of it, and lines the command itself cut (`| tail -60`)
+  were never printed. Before, it only said nothing was kept, and Copilot
+  tried three more times.
 - pytest 9 runs with subtests are filtered: the summary's
   `26171 subtests passed` stopped the filter, so a 75 KB run passed
   unshortened, and `-v` prints a test's name alone as its subtests start,
