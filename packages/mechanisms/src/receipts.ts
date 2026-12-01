@@ -33,13 +33,15 @@ export function summarizeEconomy(records: Iterable<JournalRecord>): EconomySumma
   const reasons = new Map<string, { reason: string; count: number }>()
   const uncovered = new Map<string, { command: string; count: number; rawTokens: number }>()
   // One decision per call: a record journaled again for the same call (a host that sent its history again) counts once.
+  // A call whose streams were filtered apart (`tokenwise run`) has one decision per stream, and each counts.
   const calls = new Set<string>()
   for (const item of records) {
     if (item.type === 'economy/command-rewrite') { rewrites++; continue }
     if (item.type !== 'economy/decision') continue
     const record = item as EconomyRecord
     if (record.callId) {
-      const call = `${record.host}\0${record.sessionId ?? ''}\0${record.tool}\0${record.callId}`
+      const stream = record.streams === 'separate' && record.layout?.stderr ? '\0stderr' : ''
+      const call = `${record.host}\0${record.sessionId ?? ''}\0${record.tool}\0${record.callId}${stream}`
       if (calls.has(call)) continue
       calls.add(call)
     }

@@ -154,6 +154,20 @@ describe('normalizeShellCommand and summaries', () => {
     expect(summarizeEconomy([decision(null), decision(null), decision('c1', 't'), decision('c1')])).toMatchObject({ decisions: 4, savedTokens: 3600 })
   })
 
+  it('counts each stream of a call filtered apart', () => {
+    const decision = (stream: 'stdout' | 'stderr', outcome: 'passed' | 'projected'): EconomyRecord => ({
+      schemaVersion: 1, type: 'economy/decision', time: '2026-12-02T00:00:00.000Z', host: 'claude', sessionId: 's', callId: 'c1',
+      tool: 'bash', command: 'npx vitest run', exitCode: 1, outcome, mode: 'apply', delivery: 'command-wrapper', streams: 'separate',
+      layout: stream === 'stdout' ? { stdout: { start: 0, length: 4000 } } : { stdout: { start: 0, length: 0 }, stderr: { start: 0, length: 4000 } },
+      raw: { bytes: 4000, tokens: 1000, stored: true }, ...outcome === 'projected' ? { projected: { bytes: 2000, tokens: 500 } } : {},
+    } as unknown as EconomyRecord)
+    // `tokenwise run` decides stdout and stderr apart under one call id: the stderr saving counts though stdout passed.
+    expect(summarizeEconomy([decision('stdout', 'passed'), decision('stderr', 'projected')])).toMatchObject({ decisions: 2, projected: 1, savedTokens: 500 })
+    // Each stream journaled again still counts once.
+    expect(summarizeEconomy([decision('stdout', 'passed'), decision('stderr', 'projected'), decision('stderr', 'projected')]))
+      .toMatchObject({ decisions: 2, savedTokens: 500 })
+  })
+
   it('counts an original only up to what the host shows its model at once', () => {
     const decision = (host: string, outcome: 'passed' | 'projected', bytes: number, projected?: number): EconomyRecord => ({
       schemaVersion: 1, type: 'economy/decision', time: '2026-11-23T00:00:00.000Z', host, sessionId: 's', callId: `c${bytes}`,

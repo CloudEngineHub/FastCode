@@ -463,7 +463,7 @@ export function recallObservation(args: RecallArguments, options: {
         + 'Lines the command itself left out (with | tail, | head or | grep) were never printed, so nothing has them' }
     }
     const known = [...options.keys?.() ?? []].filter(key => key.startsWith('command:')).map(key => key.slice('command:'.length)).slice(-5)
-    return { ok: false, error: `TokenWise kept no output of ${JSON.stringify(command)} in this conversation; pass the command exactly as it was run`
+    return { ok: false, error: `TokenWise kept no output of ${JSON.stringify(command)} in this conversation. If it ran exactly like this, TokenWise left its output alone and what you read was all of it; otherwise pass the command exactly as it was run`
       + (known.length ? `. Commands it kept here: ${known.map(item => JSON.stringify(item)).join(', ')}` : '') }
   }
   const id = reference.id

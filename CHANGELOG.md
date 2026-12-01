@@ -6,6 +6,22 @@ First open-source release line: compact tool output on nine hosts and any shell,
 recoverable compaction on every host whose plugin interface
 allows it (in full on five, assisted on three), and self-evolving filters. (0.1.0 and 0.2.0 were never published; their contents are part of this release.)
 
+- Token counts follow what a tokenizer spends on characters other than
+  ASCII: about one token for a CJK character or accented letter, two for an
+  emoji or a Miscellaneous Technical symbol such as Vitest's `⎯` (a tokenizer
+  spends three; counted as two to stay conservative), and one per eight for a
+  long run of one symbol, such as a `─` table border. ASCII stays four
+  characters a token. Before, every character counted a quarter, so a failing
+  Vitest run that was 25% shorter showed 4%; it now shows 21%. What is
+  shortened is unchanged: replayed on 4,303 recorded outputs, no decision
+  flips.
+- A call whose stdout and stderr were filtered apart (`tokenwise run`) counts
+  both streams in the card, the jar and `tokenwise report`. Before, the second
+  stream's decision was taken for the first journaled again, so a run whose
+  stdout passed and whose stderr was shortened showed nothing saved.
+- Recall of a command whose output TokenWise never kept (too short to filter)
+  says the model already read all of it, instead of only asking for the
+  command again.
 - The card's share is of the outputs TokenWise shortened only, as RTK counts
   only the commands it handled: *saved 2,973 tokens in this conversation*,
   *90% off*. Before, it was of all the tool output TokenWise saw, so a
