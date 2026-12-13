@@ -12,6 +12,8 @@ import { cliContext, onPath, shellQuote } from './context.ts'
 import { allowedByRules, codebuddySettingsFiles } from './claude-permissions.ts'
 import { conversationNotice } from './conversation.ts'
 import { startupNotice } from './learn.ts'
+import { leanEvent, leanForStart, withLean } from './lean.ts'
+import type { LeanEvent } from '@tokenwise/mechanisms'
 import { keepPending, takePending } from './shadow.ts'
 import { projectNative, projectOutput } from './project.ts'
 import { passToolOutput } from './tools.ts'
@@ -888,6 +890,11 @@ const HERMES_CUT = '... [OUTPUT TRUNCATED - '
  */
 export function hermesHook(input: HookInput, env: NodeJS.ProcessEnv = process.env): string | undefined {
   const event = input.hook_event_name
+  // Lean (the plugin's pre_llm_call, when the conversation does not hold the rules: a new one, or one after a compaction).
+  if (event === 'pre_llm_call') {
+    const lean = leanForStart('hermes', input as Record<string, unknown>, 'startup', 'compact')
+    return lean ? JSON.stringify({ context: lean }) : undefined
+  }
   if (event !== 'transform_terminal_output' && event !== 'process_output') return undefined
   if (event === 'transform_terminal_output' && input.env_type === '') return undefined
   const { command, output, returncode } = input as { command?: unknown; output?: unknown; returncode?: unknown }
@@ -908,7 +915,7 @@ export function hermesHook(input: HookInput, env: NodeJS.ProcessEnv = process.en
  */
 export function grokEntry(input: HookInput, env: NodeJS.ProcessEnv = process.env): string | undefined {
   const event = input.hook_event_name
-  if (event === 'PostCompact') { grokAfterCompact(input); return undefined }
+  if (event === 'PostCompact') { grokAfterCompact(input); markGrokLean(input, 'compact'); return undefined }
   if (event === 'Stop') {
     if (input.reason !== undefined && input.reason !== 'end_turn') return undefined
     const catalog = grokPendingCatalog(input)
@@ -920,11 +927,26 @@ export function grokEntry(input: HookInput, env: NodeJS.ProcessEnv = process.env
   }
   const economy = grokHook(input, env)
   if (event !== 'PostToolUse') return economy
-  const catalog = grokPendingCatalog(input)
-  if (!catalog) return economy
+  const added = [grokPendingCatalog(input), grokPendingLean(input)].filter(Boolean).join('\n\n')
+  if (!added) return economy
   const reply = (economy ? JSON.parse(economy) : { hookSpecificOutput: { hookEventName: 'PostToolUse' } }) as { hookSpecificOutput: Record<string, unknown> }
-  reply.hookSpecificOutput.additionalContext = catalog
+  reply.hookSpecificOutput.additionalContext = added
   return JSON.stringify(reply)
+}
+
+/**
+ * Grok keeps no context a SessionStart or PostCompact hook gives, but adds a
+ * PostToolUse one to the conversation: a session start or a compaction marks
+ * Lean due, and the first tool result after it carries the rules and the map.
+ */
+const GROK_LEAN = 'grok-lean'
+function markGrokLean(input: HookInput, event: LeanEvent): void {
+  if (typeof input.session_id === 'string' && input.session_id) keepPending(GROK_LEAN, input.session_id, event)
+}
+function grokPendingLean(input: HookInput): string | undefined {
+  if (typeof input.session_id !== 'string' || !input.session_id) return undefined
+  const event = takePending(GROK_LEAN, input.session_id) as LeanEvent | undefined
+  return event ? leanForStart('grok', input as Record<string, unknown>, event) : undefined
 }
 
 export async function readStdin(limit = MAX_INPUT): Promise<string> {
@@ -967,8 +989,15 @@ export async function hook(host: string | undefined): Promise<number> {
   try {
     if (host === undefined || !Object.hasOwn(HANDLERS, host)) return 0
     const input = JSON.parse(await readStdin()) as HookInput
+    if (host === 'grok' && input.hook_event_name === 'SessionStart') {
+      const event = leanEvent('grok', input as Record<string, unknown>)
+      if (event) markGrokLean(input, event)
+    }
     const output = !isStartup(host, input) ? HANDLERS[host as HookHost](input) : host === 'grok' ? holdGrokNotice(input) : notice(host, startupNotice(host))
-    if (output) process.stdout.write(output + '\n')
+    // Lean's rules and map go with the context a session start gives the model; Grok drops that context (grokEntry
+    // delivers Lean with the first tool result instead), and an event Claude Code's hook sees for another host is that host's.
+    const reply = host === 'grok' || (host === 'claude' && eventHost(input) !== undefined) ? output : withLean(host, input as Record<string, unknown>, output)
+    if (reply) process.stdout.write(reply + '\n')
   } catch { /* Passthrough. */ }
   return 0
 }

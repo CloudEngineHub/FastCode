@@ -12,7 +12,7 @@ afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: tru
 
 function tokenwise(args: string[], home: string, input?: string, env: NodeJS.ProcessEnv = {}) {
   const result = spawnSync(process.execPath, ['--conditions=source', main, ...args], { input, encoding: 'utf8',
-    env: { ...process.env, TOKENWISE_HOME: home, TOKENWISE_DISABLE: '', ...env } })
+    env: { ...process.env, TOKENWISE_HOME: home, TOKENWISE_DISABLE: '', TOKENWISE_LEAN: 'off', ...env } })
   return { status: result.status, out: result.stdout, err: result.stderr }
 }
 

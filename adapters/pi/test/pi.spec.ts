@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { FileArtifactStore, FileJournal, readJournals } from '@tokenwise/store'
-import { collectSubagents, summarizeEconomy } from '@tokenwise/mechanisms'
+import { LEAN_RULES, collectSubagents, summarizeEconomy } from '@tokenwise/mechanisms'
 import type { EconomyRecord, JournalRecord } from '@tokenwise/protocol'
 import { createTokenWiseExtension, PARENT_SESSION_ENV } from '../src/extension.ts'
 import { runPi, textOf } from './harness.ts'
@@ -95,8 +95,12 @@ describe('pi adapter (real pi 1.1 session, faux model)', { timeout: 30_000 }, ()
       (_: string, file: string, block: string) => block.replace(/^ {2}/gm, `${file}:`))).toBe(originals[0])
     expect(find).toContain('[paths grouped by directory; original order retained]\nnested/modules/\n  module')
     expect(find.split('\n').filter(line => /module\d+\.ts/.test(line))).toHaveLength(12)
-    const records = new FileJournal(dataDir).read({ host: 'pi', sessionId: run.sessionId }) as EconomyRecord[]
+    const all = new FileJournal(dataDir).read({ host: 'pi', sessionId: run.sessionId })
+    const records = all.filter(record => record.type === 'economy/decision') as EconomyRecord[]
     expect(records.map(record => [record.tool, record.outcome, record.filter])).toEqual([['grep', 'projected', 'native-grep'], ['find', 'projected', 'native-glob']])
+    // Lean: its rules after pi's system prompt, journaled once for the conversation as TokenWise's own text.
+    expect(run.system).toContain(LEAN_RULES)
+    expect(all.filter(record => record.type === 'lean/context')).toMatchObject([{ host: 'pi', sessionId: run.sessionId, event: 'startup', text: expect.stringContaining(LEAN_RULES) }])
     expect(new FileArtifactStore(dataDir).read(records[0]!.raw!.sha256)).toBe(originals[0])
   })
 
@@ -138,6 +142,6 @@ describe('pi adapter (real pi 1.1 session, faux model)', { timeout: 30_000 }, ()
     const raw = spawnSync('/bin/sh', ['-c', 'grep -rn value src'], { cwd, encoding: 'utf8' }).stdout
     const run = await runPi({ cwd, extension: createTokenWiseExtension({ dataDir, env: { TOKENWISE_OUTPUT: 'observe' } }), commands: ['grep -rn value src'] })
     expect(textOf(run.seen[0]![0])).toBe(raw)
-    expect(new FileJournal(dataDir).read({ host: 'pi', sessionId: run.sessionId })).toMatchObject([{ outcome: 'previewed', filter: 'grep' }])
+    expect(new FileJournal(dataDir).read({ host: 'pi', sessionId: run.sessionId }).filter(record => record.type === 'economy/decision')).toMatchObject([{ outcome: 'previewed', filter: 'grep' }])
   })
 })

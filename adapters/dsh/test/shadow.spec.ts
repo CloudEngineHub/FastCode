@@ -88,7 +88,7 @@ describe('LightShadow on DSH', () => {
     expect(checkpoint).toContain('We ran seq 3000.')
     expect(checkpoint).toContain('"Fix the KeyError. Keep the API."')
     expect(checkpoint).not.toContain('background job finished')
-    const id = /observation_id: (o-[a-f0-9]{12}) \| tool: bash \| call: "seq 3000" \| bytes: /.exec(checkpoint)![1]!
+    const id = /^(o-[a-f0-9]{12}) "seq 3000" \| tool: bash \| bytes: /m.exec(checkpoint)![1]!
     expect(read('s1').filter(record => record.type === 'shadow/checkpoint')).toMatchObject([{ kind: 'lightshadow', userMessages: 1 }])
 
     const recalled = shadow.recall({ id: 's1' }, { observation_id: id, query: '2999' }, 'c9')
@@ -103,7 +103,7 @@ describe('LightShadow on DSH', () => {
     const host = fakeHost(), { shadow } = setup()
     shadow.discover(host.events)
     const first = await host.engine.summarize(span(), agent as never)
-    const firstId = /observation_id: (o-[a-f0-9]{12})/.exec(String(first.summary[0]!.text))![1]!
+    const firstId = /^(o-[a-f0-9]{12}) /m.exec(String(first.summary[0]!.text))![1]!
     const framed = `This is an automatically generated checkpoint...\n\n<compacted-summary>${String(first.summary[0]!.text)}</compacted-summary>`
     const second = await host.engine.summarize({ messages: [
       { role: 'user', content: text(framed), source: { kind: 'compact-checkpoint' } },
@@ -114,8 +114,8 @@ describe('LightShadow on DSH', () => {
     const checkpoint = String(second.summary[0]!.text)
     expect(checkpoint).toContain('"Fix the KeyError. Keep the API."')
     expect(checkpoint).toContain('"Now lint."')
-    expect(checkpoint).toContain(`observation_id: ${firstId}`)
-    expect(checkpoint.match(/^observation_id: /gm)).toHaveLength(2)
+    expect(checkpoint).toContain(`\n${firstId} `)
+    expect(checkpoint.match(/^o-[a-f0-9]{12} /gm)).toHaveLength(2)
     // The summarizer saw the earlier summary without its catalog or user-message list.
     expect(String(host.calls[1]!.messages[0]!.content[0]!.text)).not.toContain('observation_id')
   })
@@ -144,7 +144,7 @@ describe('LightShadow on DSH', () => {
     // LightShadow wrote both checkpoints; DSH's summarizer ran once for each, never on the raw span.
     expect(host.calls).toHaveLength(2)
     expect(catalogIds(second)).toEqual(ids)
-    expect(second).toContain(`observation_id: ${ids[0]} | call: "cat data_01.txt"\n`)
+    expect(second).toContain(`\n${ids[0]} "cat data_01.txt"\n`)
     expect(second).not.toContain('| excerpt: ')
     expect(second).toContain('"Read every data file."')
     expect((read('s1') as ShadowCheckpointRecord[]).filter(record => record.type === 'shadow/checkpoint').map(record => record.kind)).toEqual(['lightshadow', 'lightshadow'])

@@ -2,7 +2,8 @@ import { mkdtempSync, mkdirSync, rmSync, statSync, utimesSync, writeFileSync } f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { FileArtifactStore, FileJournal, collectDaily, dataDirs, fallbackDataDir, loadConfig, pathSegment, readJournals, resolveDataDir, writableDataDir } from '../src/index.ts'
+import { readFileSync } from 'node:fs'
+import { FileArtifactStore, FileJournal, collectDaily, dataDirs, fallbackDataDir, loadConfig, pathSegment, readJournals, resolveDataDir, writableDataDir, writeLeanMode } from '../src/index.ts'
 import type { EconomyRecord } from '@tokenwise/protocol'
 
 const dirs: string[] = []
@@ -108,9 +109,9 @@ describe('loadConfig', () => {
     writeFileSync(join(cwd, '.tokenwise', 'config.json'), JSON.stringify({ output: { mode: 'observe', filterOptions: { grep: { maxPerFile: 10 } } } }))
     const loaded = loadConfig({ dataDir: data, cwd, env: {} })
     expect(loaded.problems).toEqual([])
-    expect(loaded.config).toEqual({ economy: { mode: 'observe', minimumSavedTokens: 32, commandNormalization: true, evidence: true, learnedRules: true, filterOptions: { grep: { maxPerFile: 10 } } }, lightshadow: { mode: 'apply' }, artifacts: { retentionDays: 3 } })
+    expect(loaded.config).toEqual({ economy: { mode: 'observe', minimumSavedTokens: 32, commandNormalization: true, evidence: true, learnedRules: true, filterOptions: { grep: { maxPerFile: 10 } } }, lightshadow: { mode: 'apply' }, lean: { mode: 'apply', map: true }, artifacts: { retentionDays: 3 } })
     expect(loadConfig({ dataDir: data, cwd, env: { TOKENWISE_OUTPUT: 'apply' } }).config.economy.mode).toBe('apply')
-    expect(loadConfig({ dataDir: data, cwd, env: { TOKENWISE_DISABLE: '1' } }).config).toMatchObject({ economy: { mode: 'off' }, lightshadow: { mode: 'off' } })
+    expect(loadConfig({ dataDir: data, cwd, env: { TOKENWISE_DISABLE: '1' } }).config).toMatchObject({ economy: { mode: 'off' }, lightshadow: { mode: 'off' }, lean: { mode: 'off' } })
   })
   it('sets compaction like output: a project can only lower it, and any problem turns it off', () => {
     const data = temp(), cwd = temp()
@@ -136,6 +137,28 @@ describe('loadConfig', () => {
     writeFileSync(join(cwd, '.tokenwise', 'config.json'), JSON.stringify({ output: { mode: 'off', commandNormalization: false } }))
     expect(loadConfig({ dataDir: data, cwd, env: {} }).config.economy).toMatchObject({ mode: 'off', commandNormalization: false })
     expect(loadConfig({ dataDir: data, cwd, env: { TOKENWISE_OUTPUT: 'apply' } }).config.economy.mode).toBe('apply')
+  })
+  it('switches Lean in the user file, lets a project only turn it or its map off, and reads TOKENWISE_LEAN', () => {
+    const data = temp(), cwd = temp()
+    expect(loadConfig({ dataDir: data, env: {} }).config.lean).toEqual({ mode: 'apply', map: true })
+    writeFileSync(join(data, 'config.json'), JSON.stringify({ output: { mode: 'observe' } }))
+    writeLeanMode(data, 'off')
+    // The other settings stay as they were.
+    expect(JSON.parse(readFileSync(join(data, 'config.json'), 'utf8'))).toEqual({ output: { mode: 'observe' }, lean: { mode: 'off' } })
+    expect(loadConfig({ dataDir: data, env: {} }).config).toMatchObject({ economy: { mode: 'observe' }, lean: { mode: 'off', map: true } })
+    expect(loadConfig({ dataDir: data, env: { TOKENWISE_LEAN: 'apply' } }).config.lean.mode).toBe('apply')
+    writeLeanMode(data, 'apply')
+    mkdirSync(join(cwd, '.tokenwise'))
+    writeFileSync(join(cwd, '.tokenwise', 'config.json'), JSON.stringify({ lean: { map: false } }))
+    expect(loadConfig({ dataDir: data, cwd, env: {} }).config.lean).toEqual({ mode: 'apply', map: false })
+    writeLeanMode(data, 'off')
+    writeFileSync(join(cwd, '.tokenwise', 'config.json'), JSON.stringify({ lean: { mode: 'apply', map: true } }))
+    expect(loadConfig({ dataDir: data, cwd, env: {} }).config.lean).toEqual({ mode: 'off', map: true })
+    expect(loadConfig({ dataDir: data, env: { TOKENWISE_LEAN: 'on' } }).problems).toEqual([expect.stringContaining('TOKENWISE_LEAN')])
+    // A broken file is not overwritten.
+    writeFileSync(join(data, 'config.json'), '[1]')
+    expect(() => writeLeanMode(data, 'apply')).toThrow(/expected a JSON object/u)
+    expect(readFileSync(join(data, 'config.json'), 'utf8')).toBe('[1]')
   })
   it('turns Economy off on any invalid setting and keeps project files away from retention', () => {
     const data = temp(), cwd = temp()

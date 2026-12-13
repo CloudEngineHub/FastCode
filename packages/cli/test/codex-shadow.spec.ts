@@ -22,7 +22,7 @@ function lcOnPath() {
   return `${bin}:${process.env.PATH ?? ''}`
 }
 const run = (args: string[], home: string, input?: string) =>
-  spawnSync(process.execPath, ['--conditions=source', main, ...args], { input, encoding: 'utf8', env: { ...process.env, TOKENWISE_HOME: home, PATH: lcOnPath() } }).stdout
+  spawnSync(process.execPath, ['--conditions=source', main, ...args], { input, encoding: 'utf8', env: { ...process.env, TOKENWISE_HOME: home, TOKENWISE_LEAN: 'off', PATH: lcOnPath() } }).stdout
 
 // Rollout lines as Codex 0.165 writes them.
 const item = (payload: Record<string, unknown>) => ({ timestamp: 't', type: 'response_item', payload })
@@ -37,7 +37,7 @@ const compacted = { timestamp: 't', type: 'compacted', payload: { message: '', r
 
 const seq = (from: number) => Array.from({ length: 600 }, (_, i) => String(from + i)).join('\n')
 const write = (path: string, lines: object[]) => writeFileSync(path, lines.map(line => JSON.stringify(line)).join('\n') + '\n')
-const ids = (text: string) => [...text.matchAll(/observation_id: (o-[a-f0-9]{12})/gu)].map(match => match[1]!)
+const ids = (text: string) => [...text.matchAll(/^(o-[a-f0-9]{12}) /gmu)].map(match => match[1]!)
 
 describe('Codex rollout span', () => {
   it('takes the items between the last two compactions, labels exec results by the commands they ran', () => {
@@ -62,7 +62,7 @@ describe('tokenwise hook codex: LightShadow', () => {
     const one = JSON.parse(run(['hook', 'codex'], home, JSON.stringify(input))).hookSpecificOutput
     expect(one.hookEventName).toBe('SessionStart')
     expect(one.additionalContext).toContain(`await tools.${CODEX_RECALL_TOOL}(`)
-    expect(one.additionalContext).toContain('call: "seq 100000 100600"')
+    expect(one.additionalContext).toContain('"seq 100000 100600"')
     write(rollout, [...first, message('developer', one.additionalContext), exec('c2', 'y'), nested('seq 200000 200600'), execOutput('c2', seq(200000)), compacted])
     const two = JSON.parse(run(['hook', 'codex'], home, JSON.stringify(input))).hookSpecificOutput.additionalContext
     expect(ids(two)).toHaveLength(2)

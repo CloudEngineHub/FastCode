@@ -30,9 +30,10 @@ export function doctor(options: { json?: boolean } = {}): number {
     `  config      ${sources.length ? sources.join(', ') : 'defaults'}`,
     `  output      mode=${config.economy.mode} minimumSavedTokens=${config.economy.minimumSavedTokens} retention=${config.artifacts.retentionDays}d`,
     `  compaction  mode=${config.lightshadow.mode}`,
+    `  lean        ${config.lean.mode === 'apply' ? `on (rules${config.lean.map ? ' and codebase map' : ' only'} at the start of each conversation; tokenwise lean off)` : 'off (tokenwise lean on)'}`,
     `  evolution   evidence=${config.economy.evidence ? 'kept (every complete shell output, except credential-looking ones)' : 'off'} learnedRules=${config.economy.learnedRules ? 'on' : 'off'}`,
   ]
-  for (const problem of problems) lines.push(`  ! ${problem} (output filtering and compaction are off until this is fixed)`)
+  for (const problem of problems) lines.push(`  ! ${problem} (output filtering, compaction and Lean are off until this is fixed)`)
   const agents = describeAgents(result.agents)
   if (agents.length) lines.push('', 'Your agents (tokenwise doctor --probe asks each one to run a command, to be sure)', ...agents)
   for (const host of hosts) {

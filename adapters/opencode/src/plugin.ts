@@ -9,7 +9,7 @@
  * LightShadow (./shadow.ts): OpenCode's compaction summary becomes a
  * checkpoint whose tool results `tokenwise_recall` reads again.
  */
-import { EconomyEngine, adoptionNews, describeToolCall, markSavingsTold, readOnce, repeatReadCandidate, savedCard, switchedOffPhrase, switchedOffPronoun, takeSwitchedOff, untoldSavings } from '@tokenwise/mechanisms'
+import { EconomyEngine, adoptionNews, describeToolCall, leanForSystem, markSavingsTold, readOnce, repeatReadCandidate, savedCard, switchedOffPhrase, switchedOffPronoun, takeSwitchedOff, untoldSavings } from '@tokenwise/mechanisms'
 import type { ConversationSavings } from '@tokenwise/mechanisms'
 import { ECONOMY_SPEC, HOST_PROFILES, LIGHTSHADOW_SPEC, negotiate } from '@tokenwise/protocol'
 import type { ArtifactPort } from '@tokenwise/protocol'
@@ -30,6 +30,7 @@ export interface PluginInput { readonly directory?: string; readonly client?: Op
 export interface ToolAfterInput { readonly tool: string; readonly sessionID?: string; readonly callID?: string; readonly args?: unknown }
 export interface Hooks extends Partial<ShadowHooks> {
   'tool.execute.after'?: (input: ToolAfterInput, output: BashOutput) => Promise<void>
+  'experimental.chat.system.transform'?: (input: { readonly sessionID?: string }, output: { system: string[] }) => Promise<void>
 }
 
 export interface TokenWiseOpenCodeOptions {
@@ -115,6 +116,26 @@ export function createTokenWise(options: TokenWiseOpenCodeOptions = {}): (input:
             }
           } catch (error) { options.onError?.(error) }
         }
+      }
+    }
+    // Lean: its rules and the codebase map after OpenCode's system prompt, the same text all conversation long
+    // (journaled once, the first time; a subagent's session gets its own), so the prompt cache holds.
+    if (loaded.config.lean.mode === 'apply') {
+      const texts = new Map<string, string | undefined>()
+      hooks['experimental.chat.system.transform'] = async (input, output) => {
+        try {
+          if (!Array.isArray(output?.system)) return
+          const sessionId = typeof input?.sessionID === 'string' && input.sessionID ? input.sessionID : null
+          const key = sessionId ?? ''
+          if (!texts.has(key)) {
+            texts.set(key, leanForSystem({ host: HOST, sessionId, ...directory ? { cwd: directory } : {} },
+              { config: loaded.config.lean, journal, read: id => readJournals(dirs, { host: HOST, sessionId: id }) }))
+          }
+          const text = texts.get(key)
+          if (!text) return
+          if (output.system.length) output.system[output.system.length - 1] += `\n\n${text}`
+          else output.system.push(text)
+        } catch (error) { options.onError?.(error) }
       }
     }
     // Switched off: nothing at all.

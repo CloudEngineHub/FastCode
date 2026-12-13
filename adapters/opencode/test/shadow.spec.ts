@@ -61,7 +61,7 @@ describe('OpenCode LightShadow', () => {
     expect(compacting.context[0]).toContain('tool result in this span stays recoverable')
     expect(text).toMatch(/^## Goal\nRead the data files\./u)
     expect(text).toContain('"Read both data files."')
-    const ids = [...text.matchAll(/observation_id: (o-[a-f0-9]{12})/gu)].map(m => m[1]!)
+    const ids = [...text.matchAll(/^(o-[a-f0-9]{12}) /gmu)].map(m => m[1]!)
     expect(ids).toHaveLength(1)
     const recalled = await hooks.tool!.tokenwise_recall!.execute({ observation_id: ids[0], query: 'one 333:' }, { sessionID: 'ses_1', callID: 'c9' })
     expect(recalled).toContain(`one 333: ${(333 * 7919) % 10007}`)

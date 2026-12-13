@@ -232,14 +232,20 @@ TokenWise changes what the span becomes:
 1. **Externalize.** Each tool result in the span is saved to the artifact
    store, read back to verify, and replaced by a reference: `o-` plus 12 hex
    digits of the text's sha256, the tool, the call that produced it (the
-   command, the path read, or the arguments, one line of at most 160
-   characters), the size and an excerpt (first two and last two non-empty
-   lines, at most 320 bytes), when that saves tokens. The catalog lists the
-   newest references whose lines fit 8% of the span's tokens (4k to 40k), the
-   newest 40 with their excerpts; in a real DeepSeek session on DSH that
-   compacted 470k tokens, an earlier cap of 200 references had left the
-   first ~360 reads saved but unnamed, so the agent could not ask for them.
-   A result TokenWise shortened also names its complete original.
+   command without its leading `cd DIR &&` steps, the path read, or the
+   arguments, one line of at most 80 characters), the size and an excerpt
+   (first two and last two non-empty lines, at most 320 bytes), when that
+   saves tokens. Each catalog line starts with the reference's ID. The
+   catalog lists the newest references whose lines fit 8% of the span's
+   tokens (4k to 40k), the newest 40 with their excerpts; in a real DeepSeek
+   session on DSH that compacted 470k tokens, an earlier cap of 200
+   references had left the first ~360 reads saved but unnamed, so the agent
+   could not ask for them. A catalog added after the host's own summary
+   (Claude Code, Codex, Grok) holds at most 1,200 tokens: replayed over 137
+   real catalogs, that listed every result the agents went on to recall that
+   the earlier 2,000-token catalogs listed (4,800 on Codex), at 839 tokens on
+   average instead of 1,397. A result TokenWise shortened also names its
+   complete original.
 2. **Summarize the span** with the host's own summarizer and model (pi's
    `compact()`, DSH's `BasicCompactionEngine.summarize`), with tool results
    in full and a note to keep their findings (not their bodies) since they
@@ -270,6 +276,47 @@ so forks and resumes keep them; DSH from the journal).
   size check and the session log stay DSH's. It also wraps the
   tool-result pruner's `pruneContent`: the complete text of a result cut to
   head and tail is saved and the cut marker names its observation.
+
+## Lean
+
+The output filters shorten what the agent reads; Lean shortens what it
+writes. A model that writes less code also has less of its own text in every
+later request, which costs as much as what it reads. Lean puts two things in
+front of the model once, when a conversation starts (`@tokenwise/mechanisms`
+lean.ts):
+
+1. **The rules** (about 120 tokens): write the least code that fully solves
+   the task; first read the code the change touches and find every caller,
+   test and config it must reach; prefer, in order, not building it, what the
+   codebase has, the standard library or platform, an installed dependency,
+   then minimal new code; nothing unrequested; never cut validation, error
+   handling, security, accessibility or anything asked for; one small test
+   for new non-trivial logic; end with one line on what was skipped.
+2. **The map** of what the codebase already defines (at most 1,500
+   characters): one line per folder of the names its source files define or
+   export, shared folders (components, utils, services, models) first. Tests,
+   vendored code, generated code (a folder of mostly generated files, or a
+   file marked as generated) and generic names (`main`, `index`, `Route`) are
+   left out, and a name is listed once. Files come from `git ls-files` (a
+   walk outside a repository); the map stops reading after 1.5 seconds.
+
+Where it goes:
+
+| Host | When |
+|---|---|
+| Claude Code | `SessionStart` (new, cleared, compacted, or resumed without it) and `SubagentStart` |
+| Codex, CodeBuddy | `SessionStart` |
+| Copilot | `sessionStart` (`additionalContext`) |
+| Grok | the first `PostToolUse` after a session start or a `PostCompact` (Grok keeps no session-start context) |
+| OpenCode, pi | after the system prompt of every request, the same text all conversation long (the first request journals it; later ones reuse that record's text, so the prompt cache holds while the agent's edits change the codebase) |
+| Hermes | `pre_llm_call`, when the conversation's history does not hold the rules (Hermes replays a hook's context with its message) |
+| DeepSeek Harness | one user-role message of TokenWise's own source kind (`tokenwise-lean`; session format v4 keeps a producer-owned kind, and the chat shows it as injected context, as it does AGENTS.md) after the messages of the first `agent/pre-step` of a conversation whose surface does not hold it |
+
+Each time it is given, a `lean/context` record journals its tokens (and the
+map's); `tokenwise report` lists them with TokenWise's own text. Lean is on by
+default: `tokenwise lean off` (the user file), `TOKENWISE_LEAN=off` (one
+run), or a project's `.tokenwise/config.json` (`"lean": {"mode": "off"}` or
+`{"map": false}`, which can only turn things off) switch it off.
 
 ## Self-evolution
 

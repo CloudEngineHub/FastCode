@@ -15,7 +15,7 @@ export function formatSummary(summary: EconomySummary, scope: string, overhead?:
   if (summary.failedOpen) lines.push(`  failed open           ${summary.failedOpen}`)
   lines.push(`  tokens saved          ~${formatTokens(summary.savedTokens)}${percent}`)
   if (overhead) {
-    lines.push(`  TokenWise's own text  ~${formatTokens(overhead)} (the recall tool once per conversation, recalls, compaction catalogs)`)
+    lines.push(`  TokenWise's own text  ~${formatTokens(overhead)} (the recall tool once per conversation, recalls, compaction catalogs, Lean's rules and map)`)
     lines.push(`  net saved             ~${formatTokens(summary.savedTokens - overhead)}`)
   }
   if (summary.rewrites) lines.push(`  command rewrites      ${summary.rewrites}`)

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -86,6 +86,25 @@ describe('TokenWise for OpenCode', () => {
     writeFileSync(file, '')
     const hooks = await createTokenWise({ env: { TOKENWISE_HOME: join(file, 'home'), TMPDIR: join(file, 'tmp') } })({ directory: temp() })
     expect(hooks).toEqual({})
+  })
+
+  it('adds Lean after the system prompt, the same text for every request of a session, journaled once', async () => {
+    const home = temp(), directory = temp()
+    mkdirSync(join(directory, 'lib'))
+    writeFileSync(join(directory, 'lib', 'date.ts'), 'export function parseIsoDate() {}\n')
+    const hooks = await createTokenWise({ env: { TOKENWISE_HOME: home } })({ directory })
+    const system = async (sessionID: string) => { const output = { system: ['You are OpenCode.'] }; await hooks['experimental.chat.system.transform']!({ sessionID }, output); return output.system }
+    const first = await system('ses_1')
+    expect(first).toHaveLength(1)
+    expect(first[0]).toMatch(/^You are OpenCode\.\n\nWrite the least code that fully solves the task\./u)
+    expect(first[0]).toContain('lib/: parseIsoDate')
+    writeFileSync(join(directory, 'lib', 'money.ts'), 'export function formatCents() {}\n')
+    expect(await system('ses_1')).toEqual(first)
+    const records = readdirSync(join(home, 'journal', 'opencode')).flatMap(file => readFileSync(join(home, 'journal', 'opencode', file), 'utf8').trim().split('\n').map(line => JSON.parse(line)))
+    expect(records.filter(record => record.type === 'lean/context')).toMatchObject([{ sessionId: 'ses_1', event: 'startup' }])
+    // Off: no hook at all.
+    const off = await createTokenWise({ env: { TOKENWISE_HOME: temp(), TOKENWISE_LEAN: 'off' } })({ directory })
+    expect(off['experimental.chat.system.transform']).toBeUndefined()
   })
 
   it('reads OpenCode\'s bash result shape', () => {

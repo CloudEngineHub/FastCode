@@ -17,6 +17,7 @@ import { run } from './run.ts'
 import { recall, shadow } from './shadow.ts'
 import { AGENTS, refreshOpencodePlugin, setup } from './setup.ts'
 import { checkupCommand, previewCommand, teachCommand } from './teach.ts'
+import { lean } from './lean.ts'
 
 const HELP = `tokenwise — TokenWise ${VERSION}
 
@@ -56,6 +57,7 @@ Usage:
   tokenwise preview "<command>" [--json]  a recorded output of that command: the original and what the model reads now
   tokenwise rules [list|show|path|off|on|rollback] [--json]
                                    learned rules: what is adopted, switch off, go back
+  tokenwise lean [on|off|status]          Lean: start each conversation with rules for writing the least code and a map of the codebase
   tokenwise recall <observation_id> | --command C [--query Q | --line N] [--original] [--session S]
                                    read again a tool result LightShadow kept
   tokenwise mcp [--host H] [--session S]  MCP server (stdio) offering the tokenwise_recall tool
@@ -222,6 +224,7 @@ async function dispatch(command: string | undefined, rest: string[]): Promise<nu
       return learnStart(values.learner)
     }
     case 'rules': return rules(rest.find(arg => !arg.startsWith('-')), rest.includes('--json'))
+    case 'lean': return lean(rest[0])
     case 'checkup': return checkupCommand(rest.includes('--json'))
     case 'preview': return previewCommand(rest.filter(arg => arg !== '--json').join(' ').trim() || undefined, rest.includes('--json'))
     case 'teach': {

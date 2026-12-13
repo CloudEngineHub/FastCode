@@ -61,7 +61,14 @@ export interface ShadowPlan {
 export const SHADOW_EXCERPT_BYTES = 320
 /** The newest references are listed in full (tool, call, size, excerpt); older ones by the call that produced them. */
 export const CATALOG_EXCERPTS = 40
-const CALL_LABEL_CHARS = 160
+const CALL_LABEL_CHARS = 80
+/**
+ * Tokens of a catalog added after the host's own summary (the assisted tier).
+ * Replayed over 137 real catalogs, this with 80-character calls listed every
+ * result the agents then recalled that the earlier 2,000-token catalogs
+ * (Codex: 4,800) listed, at 839 tokens on average instead of 1,397.
+ */
+export const ASSISTED_CATALOG_TOKENS = 1_200
 export const SHADOW_RECALL_WINDOW_BYTES = 8192
 export const RECALL_TOOL_NAME = 'tokenwise_recall'
 
@@ -97,7 +104,8 @@ export const RECALL_TOOL_DESCRIPTION = 'Read again a tool result TokenWise kept,
 
 const CATALOG_OPEN = '<tokenwise-observation-catalog>'
 const CATALOG_CLOSE = '</tokenwise-observation-catalog>'
-const CATALOG_ID = /^observation_id: (o-[a-f0-9]{12})\b/gmu
+// Catalogs written before 0.3.1 began each line with `observation_id: `.
+const CATALOG_ID = /^(?:observation_id: )?(o-[a-f0-9]{12})\b/gmu
 const bytes = (text: string) => Buffer.byteLength(text, 'utf8')
 
 /** The ID of a stored result: derived from its content, so the same text always has the same ID. */
@@ -126,8 +134,22 @@ function fit(points: readonly string[], maxBytes: number): string[] {
 }
 
 /**
- * One line naming what produced a tool result: the shell command, else the
- * path read or written, else the arguments as JSON, at most 160 characters.
+ * A shell command's leading `cd DIR &&` and `cd DIR;` steps. They say where a
+ * command ran, not what it did, and a long directory filled most of the line:
+ * in real catalogs a third of the calls began with one.
+ */
+const LEADING_CD = /^(?:cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|'"]+)\s*(?:&&|;)\s*)+/u
+
+/** A shell command as it is named in a catalog: its leading `cd` steps left out, when a command follows them. */
+export function commandLabel(command: string): string {
+  const rest = command.replace(LEADING_CD, '')
+  return rest.trim() === '' ? command : rest
+}
+
+/**
+ * One line naming what produced a tool result: the shell command (without
+ * its leading `cd` steps), else the path read or written, else the arguments
+ * as JSON, at most 120 characters.
  */
 export function callLabel(args: unknown): string | undefined {
   let value = args
@@ -135,10 +157,11 @@ export function callLabel(args: unknown): string | undefined {
   let label: string | undefined
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     const fields = value as Record<string, unknown>
-    const named = ['command', 'cmd', 'path', 'file_path', 'filePath', 'target_file', 'file', 'pattern', 'query', 'url']
-      .map(key => fields[key]).find((item): item is string => typeof item === 'string' && item.trim() !== '')
+    const command = ['command', 'cmd'].map(key => fields[key]).find((item): item is string => typeof item === 'string' && item.trim() !== '')
+    const named = command === undefined ? ['path', 'file_path', 'filePath', 'target_file', 'file', 'pattern', 'query', 'url']
+      .map(key => fields[key]).find((item): item is string => typeof item === 'string' && item.trim() !== '') : commandLabel(command.trim())
     label = named ?? JSON.stringify(value)
-  } else if (typeof value === 'string') label = value
+  } else if (typeof value === 'string') label = commandLabel(value.trim())
   if (!label) return undefined
   const line = label.replace(/\s+/gu, ' ').trim()
   if (!line || line === '{}') return undefined
@@ -146,10 +169,15 @@ export function callLabel(args: unknown): string | undefined {
   return points.length <= CALL_LABEL_CHARS ? line : `${points.slice(0, CALL_LABEL_CHARS - 1).join('')}…`
 }
 
-/** A recent reference in full; an older one by its call alone (or its tool, when the call is unknown), so long sessions fit. */
+/**
+ * A catalog line: the observation_id and the call. A recent reference also
+ * gets its tool, size and excerpt; an older one is named by its call alone
+ * (or its tool, when the call is unknown), so long sessions fit.
+ */
 function catalogLine(ref: ShadowReference, recent: boolean): string {
-  if (!recent) return `observation_id: ${ref.id} | ${ref.call ? `call: ${quote(ref.call)}` : `tool: ${ref.tool}`}${ref.original ? ' | original' : ''}`
-  return `observation_id: ${ref.id} | tool: ${ref.tool}${ref.call ? ` | call: ${quote(ref.call)}` : ''} | bytes: ${ref.bytes}`
+  const name = ref.call ? quote(ref.call) : `(${ref.tool})`
+  if (!recent) return `${ref.id} ${name}${ref.original ? ' | original' : ''}`
+  return `${ref.id} ${name} | tool: ${ref.tool} | bytes: ${ref.bytes}`
     + `${ref.original ? ` | original: ${ref.original.bytes} bytes` : ''}${ref.excerpt ? ` | excerpt: ${quote(ref.excerpt)}` : ''}`
 }
 
@@ -324,7 +352,7 @@ export function renderCheckpoint(summary: string, plan: Pick<ShadowPlan, 'contra
   const excerpts = options.excerpts ?? CATALOG_EXCERPTS
   const catalog = plan.references.length ? [
     CATALOG_OPEN,
-    'Tool results removed from this conversation, oldest first, each with the call that produced it. Read one again with the recall tool and its observation_id.',
+    'Tool results removed from this conversation, oldest first: each line is an observation_id and the call that produced it. Read one again with the recall tool.',
     ...plan.references.map((ref, i) => catalogLine(ref, plan.references.length - i <= excerpts)),
     CATALOG_CLOSE,
   ].join('\n') : ''

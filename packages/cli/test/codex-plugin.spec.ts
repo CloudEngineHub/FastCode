@@ -16,7 +16,7 @@ describe('Codex plugin layout', () => {
       PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'tokenwise hook codex', timeout: 10 }] }],
       // Codex spills additionalContext over 2,500 tokens to a file unless the handler raises the limit.
       SessionStart: [
-        { matcher: 'startup', hooks: [{ type: 'command', command: expect.stringContaining('then tokenwise hook codex; else'), timeout: 10 }] },
+        { matcher: 'startup|resume|clear', hooks: [{ type: 'command', command: expect.stringContaining('then tokenwise hook codex; else'), timeout: 10 }] },
         { matcher: 'compact', hooks: [{ type: 'command', command: 'tokenwise hook codex', timeout: 60, additionalContextLimit: 6000 }] },
       ],
       // The end of a turn: what TokenWise saved in the conversation.

@@ -16,7 +16,7 @@
  */
 import type { ArtifactPort, EconomyRecord, JournalPort, JournalRecord, ShadowRecallRecord, ShadowReference } from '@tokenwise/protocol'
 import {
-  callLabel, checkpointAdmitted, checkpointRecord, fitCheckpoint, planShadow, recallIndex, recallObservation, unshortenedCommands, referenceId, referenceIndex, renderCatalog, renderCheckpoint, renderRecall,
+  ASSISTED_CATALOG_TOKENS, callLabel, checkpointAdmitted, checkpointRecord, fitCheckpoint, planShadow, recallIndex, recallObservation, unshortenedCommands, referenceId, referenceIndex, renderCatalog, renderCheckpoint, renderRecall,
 } from './shadow.ts'
 import type { RecallArguments, ShadowMessage, ShadowPlan } from './shadow.ts'
 
@@ -151,7 +151,7 @@ export function shadowCatalog(span: ShadowSpan & { readonly toolName?: string; r
   const merged = new Map(known)
   for (const reference of planned.references) { merged.delete(reference.id); merged.set(reference.id, reference) }
   const added = planned.references.filter(reference => !known.has(reference.id)).length
-  const catalog = renderCatalog([...merged.values()], { budgetTokens: span.budgetTokens ?? 8_000 })
+  const catalog = renderCatalog([...merged.values()], { budgetTokens: Math.min(span.budgetTokens ?? ASSISTED_CATALOG_TOKENS, ASSISTED_CATALOG_TOKENS) })
   const text = catalog.text ? `${span.lead ?? catalogLead(span.toolName ?? 'tokenwise_recall')}\n\n${catalog.text}` : ''
   record(store, checkpointRecord(base, { kind: 'assisted', plan: planned, checkpointTokens: Math.ceil(text.length / 4), addedTokens: Math.ceil(text.length / 4) }))
   return { text, references: catalog.references.length, added }

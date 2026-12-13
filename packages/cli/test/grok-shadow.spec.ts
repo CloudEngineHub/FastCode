@@ -59,10 +59,10 @@ describe('tokenwise hook grok: LightShadow', () => {
     const delivered = JSON.parse(hook(next, home)).hookSpecificOutput
     expect(delivered.hookEventName).toBe('PostToolUse')
     expect(delivered.additionalContext).toContain(`use_tool with tool_name "${GROK_RECALL_TOOL}"`)
-    expect(delivered.additionalContext).toContain('call: "cat alpha.log"')
+    expect(delivered.additionalContext).toContain('"cat alpha.log"')
     expect(delivered.updatedToolOutput).toBeUndefined()
     expect(hook(next, home)).toBe('')
-    const id = /observation_id: (o-[a-f0-9]{12})/u.exec(delivered.additionalContext)![1]!
+    const id = /^(o-[a-f0-9]{12}) /mu.exec(delivered.additionalContext)![1]!
     expect(tokenwise(['recall', id, '--query', 'alpha 301:'], home)).toContain(`alpha 301: ${(301 * 7919) % 10007}`)
   })
 
@@ -71,7 +71,7 @@ describe('tokenwise hook grok: LightShadow', () => {
     hook({ ...base, hook_event_name: 'PostCompact', source: 'auto' }, home)
     expect(hook({ ...base, hook_event_name: 'Stop', reason: 'shutdown' }, home)).toBe('')
     const stop = JSON.parse(hook({ ...base, hook_event_name: 'Stop', reason: 'end_turn', stopHookActive: false }, home)).hookSpecificOutput
-    expect(stop).toMatchObject({ hookEventName: 'Stop', additionalContext: expect.stringContaining('observation_id: o-') })
+    expect(stop).toMatchObject({ hookEventName: 'Stop', additionalContext: expect.stringMatching(/^o-[a-f0-9]{12} /mu) })
     expect(hook({ ...base, hook_event_name: 'Stop', reason: 'end_turn' }, home)).toBe('')
   })
 
@@ -114,6 +114,6 @@ describe('Grok span from updates.jsonl', () => {
     const base = { session_id: 'gk-2', transcript_path: join(dir, 'updates.jsonl'), cwd: home }
     hook({ ...base, hook_event_name: 'PostCompact' }, home)
     const next = JSON.parse(hook({ ...base, hook_event_name: 'PostToolUse', tool_name: 'read_file' }, home)).hookSpecificOutput
-    expect(next.additionalContext).toContain('call: "cat old.log"')
+    expect(next.additionalContext).toContain('"cat old.log"')
   })
 })

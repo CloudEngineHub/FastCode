@@ -119,7 +119,13 @@ describe('LightShadow plan', () => {
     expect(callLabel({ command: 'echo   one\n  two' })).toBe('echo one two')
     expect(callLabel('{}')).toBeUndefined()
     expect(callLabel(undefined)).toBeUndefined()
-    expect([...callLabel({ command: 'x'.repeat(500) })!]).toHaveLength(160)
+    expect([...callLabel({ command: 'x'.repeat(500) })!]).toHaveLength(80)
+    // Leading `cd` steps say where, not what: the command after them names the result.
+    expect(callLabel({ command: 'cd /private/tmp/a/very/long/scratch/dir; grep -n "x" src/a.ts' })).toBe('grep -n "x" src/a.ts')
+    expect(callLabel({ command: 'cd "/tmp/with space" && cd sub && pytest -q' })).toBe('pytest -q')
+    expect(callLabel({ command: 'cd /tmp/x' })).toBe('cd /tmp/x')
+    expect(callLabel({ command: 'cd /tmp/x || exit 1; make' })).toBe('cd /tmp/x || exit 1; make')
+    expect(callLabel({ path: 'cd x; y' })).toBe('cd x; y')
     // 600 reads of distinct files, the way a long walk through a codebase goes.
     const artifacts = new MemoryArtifacts()
     const reads: ShadowMessage[] = [{ role: 'user', text: 'Read the sources.' }]
@@ -133,8 +139,8 @@ describe('LightShadow plan', () => {
     const text = renderCheckpoint('summary', plan)
     expect(catalogIds(text)).toHaveLength(600)
     // Older ones by their call alone; the newest in full.
-    expect(text).toContain(`observation_id: ${plan.references[0]!.id} | call: "cat src/file0.ts"\n`)
-    expect(text).toContain(`observation_id: ${plan.references[599]!.id} | tool: bash | call: "cat src/file599.ts" | bytes: `)
+    expect(text).toContain(`\n${plan.references[0]!.id} "cat src/file0.ts"\n`)
+    expect(text).toContain(`\n${plan.references[599]!.id} "cat src/file599.ts" | tool: bash | bytes: `)
     // Only the newest keep their excerpt: the catalog stays a fraction of what it replaces.
     expect(text.split('\n').filter(line => line.includes('| excerpt: '))).toHaveLength(CATALOG_EXCERPTS)
     expect(text).toContain('| excerpt: "file599 0: value 0')
@@ -162,7 +168,11 @@ describe('LightShadow plan', () => {
     expect(compact).toBe(renderCheckpoint('summary', plan, { excerpts: 0 }))
     expect(catalogIds(compact)).toEqual(plan.references.map(ref => ref.id))
     expect(compact).not.toContain('| excerpt: ')
-    expect(compact).toContain(`observation_id: ${plan.references[0]!.id} | call: "cat src/file0.ts"\n`)
+    expect(compact).toContain(`\n${plan.references[0]!.id} "cat src/file0.ts"\n`)
+    // Catalogs written before each line began with its ID still carry their IDs forward.
+    const before = compact.replace(/^(o-[a-f0-9]{12}) /gmu, 'observation_id: $1 | call: ')
+    expect(before).not.toBe(compact)
+    expect(catalogIds(before)).toEqual(catalogIds(compact))
     expect(parseCheckpoint(compact)).toMatchObject({ summary: 'summary', contract: ['Read the sources.'] })
     expect(fitCheckpoint('summary', plan, () => false)).toBeUndefined()
     // Without references there is nothing to shorten.

@@ -58,7 +58,8 @@ describe('Claude Code, CodeBuddy and Grok plugin layouts', () => {
       // Read (a repeat read, a background command's output file) and the tools whose text is journaled.
       PostToolUse: [{ matcher: 'Bash|Read|WebFetch|WebSearch|Agent|mcp__.*', hooks: hook('claude') }],
       PreCompact: [{ hooks: hook('claude') }],
-      SessionStart: [{ matcher: 'startup', hooks: check('claude') }, { matcher: 'compact', hooks: [{ type: 'command', command: 'tokenwise hook claude', timeout: 60 }] }],
+      SessionStart: [{ matcher: 'startup|resume|clear', hooks: check('claude') }, { matcher: 'compact', hooks: [{ type: 'command', command: 'tokenwise hook claude', timeout: 60 }] }],
+      SubagentStart: [{ hooks: [{ type: 'command', command: 'tokenwise hook claude', timeout: 10 }] }],
       // The end of a turn: what TokenWise saved in the conversation.
       Stop: [{ hooks: hook('claude') }],
     })
@@ -66,7 +67,7 @@ describe('Claude Code, CodeBuddy and Grok plugin layouts', () => {
     expect(json('adapters/claude-code/.mcp.json').mcpServers).toEqual({ tokenwise: { command: 'tokenwise', args: ['mcp', '--host', 'claude'], alwaysLoad: true } })
     // CodeBuddy: its own Grep and Glob results and a background command's TaskOutput (PostToolUse), and the end of a turn.
     expect(json('adapters/codebuddy/hooks/hooks.json').hooks).toEqual({ PreToolUse: [{ matcher: 'Bash', hooks: hook('codebuddy') }],
-      SessionStart: [{ matcher: 'startup', hooks: check('codebuddy') }], Stop: [{ hooks: hook('codebuddy') }],
+      SessionStart: [{ matcher: 'startup|resume|clear|compact', hooks: check('codebuddy') }], Stop: [{ hooks: hook('codebuddy') }],
       PostToolUse: [{ matcher: 'Grep|Glob|TaskOutput|Read|WebFetch|WebSearch|Task|mcp__.*', hooks: hook('codebuddy') }] })
     // LightShadow on CodeBuddy is a mod: an ES module the plugin's hooks.json lists.
     expect(json('adapters/codebuddy/hooks/hooks.json').modules).toEqual(['./compaction.js'])

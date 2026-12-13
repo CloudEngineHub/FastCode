@@ -17,7 +17,7 @@ import { sha256 } from '@tokenwise/core'
 import {
   cancelEvolution, collectSubagents, describeToolCall, formatTokens, isPrepared, EconomyEngine, LEARNER_INSTRUCTION, markSavingsTold, nodeBinary,
   normalizeShellCommand, onPath, outcomeSentence, readEvolveStatus, recordSubagent, refreshScan, startEvolution, summarizeEconomy, summarizeShadow,
-  readOnce, repeatReadCandidate, savedCard, takeAnnouncement, untoldSavings, adoptionNews, switchedOffNow, switchedOffPhrase, switchedOffPronoun, takeSwitchedOff,
+  leanForSystem, readOnce, repeatReadCandidate, savedCard, takeAnnouncement, untoldSavings, adoptionNews, switchedOffNow, switchedOffPhrase, switchedOffPronoun, takeSwitchedOff,
 } from '@tokenwise/mechanisms'
 import type { BackgroundOptions, EvolveStatus, Prepared } from '@tokenwise/mechanisms'
 import { HOST_PROFILES, V0_2_SPECS, negotiate, shownTokens } from '@tokenwise/protocol'
@@ -284,6 +284,17 @@ export function createTokenWiseExtension(options: TokenWisePiOptions = {}) {
           if (progress >= 1) stopCard()
         }, CARD_FRAME_MS)
       } catch { /* A courtesy. */ }
+    })
+    // Lean: its rules and the codebase map after pi's system prompt, the same text all conversation long
+    // (journaled once, the first time), so the prompt cache holds while the agent's edits change the codebase.
+    pi.on('before_agent_start', (event, ctx) => {
+      try {
+        const session = current(ctx)
+        const flag = String(pi.getFlag('tokenwise') ?? '').trim()
+        const config = flag === 'off' || flag === 'observe' ? { ...session.loaded.config.lean, mode: 'off' as const } : session.loaded.config.lean
+        const text = leanForSystem({ host: HOST, sessionId: session.sessionId, cwd: ctx.cwd }, { config, journal, read })
+        return text ? { systemPrompt: `${event.systemPrompt}\n\n${text}` } : undefined
+      } catch { return undefined }
     })
     pi.on('agent_start', (_event, ctx) => {
       stopCard()

@@ -9,7 +9,8 @@
  *   although the model reads it again in every later request;
  * - what each recall returned (the model read it after all);
  * - what a compaction added: the catalog, the checkpoint beyond the host's own
- *   summary, the note in place of the host's cut marker.
+ *   summary, the note in place of the host's cut marker;
+ * - Lean's rules and codebase map, each time a conversation was given them.
  *
  * A shortened output itself carries no text of TokenWise's.
  */
@@ -55,8 +56,9 @@ export function contextOverheadTokens(host: string, compacted = true): number {
   return tool + (SKILL_LISTED.has(host) ? estimateTokens(`tokenwise: ${SKILL_DESCRIPTION}`) : 0)
 }
 
-/** What one record put in front of the model: a recall's answer, what a compaction added. 0 for anything else. */
+/** What one record put in front of the model: a recall's answer, what a compaction added, Lean's text. 0 for anything else. */
 export function recordCost(record: JournalRecord): number {
+  if (record.type === 'lean/context') return record.tokens
   if (record.type === 'shadow/recall') return record.outcome === 'failed' ? 0 : Math.ceil(record.bytes / 4)
   if (record.type === 'shadow/checkpoint') return record.addedTokens ?? (record.kind === 'assisted' ? record.checkpointTokens : 0)
   return 0

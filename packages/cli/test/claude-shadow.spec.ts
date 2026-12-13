@@ -18,7 +18,7 @@ function hook(input: object, home: string) {
   // As Claude Code runs it: no Grok or CodeBuddy markers in the environment.
   const { GROK_HOOK_EVENT: _grok, CODEBUDDY_SESSION_ID: _codebuddy, ...env } = process.env
   const result = spawnSync(process.execPath, ['--conditions=source', main, 'hook', 'claude'], {
-    input: JSON.stringify(input), encoding: 'utf8', env: { ...env, TOKENWISE_HOME: home },
+    input: JSON.stringify(input), encoding: 'utf8', env: { ...env, TOKENWISE_HOME: home, TOKENWISE_LEAN: 'off' },
   })
   return { status: result.status, out: result.stdout.trim() }
 }
@@ -43,7 +43,7 @@ const noise = { type: 'api-request-blob', message: { content: [{ type: 'tool_use
 const log = (tag: string, rows = 400) => Array.from({ length: rows }, (_, i) => `${tag} ${i}: ${(i * 7919) % 10007}`).join('\n')
 const write = (path: string, lines: object[]) => writeFileSync(path, lines.map(line => JSON.stringify(line)).join('\n') + '\n')
 const catalogOf = (out: string) => JSON.parse(out).hookSpecificOutput.additionalContext as string
-const ids = (text: string) => [...text.matchAll(/observation_id: (o-[a-f0-9]{12})/gu)].map(match => match[1]!)
+const ids = (text: string) => [...text.matchAll(/^(o-[a-f0-9]{12}) /gmu)].map(match => match[1]!)
 
 describe('Claude Code transcript span', () => {
   it('takes the previous compaction\'s kept lines and everything after its boundary, pairing calls and results by id', () => {
@@ -70,7 +70,7 @@ describe('tokenwise hook claude: LightShadow', () => {
     const start = { hook_event_name: 'SessionStart', source: 'compact', session_id: 's1', transcript_path: transcript, cwd: dir }
     const one = catalogOf(hook(start, home).out)
     expect(one).toContain(CLAUDE_RECALL_TOOL)
-    expect(one).toContain('call: "cat alpha.log"')
+    expect(one).toContain('"cat alpha.log"')
     expect(ids(one)).toHaveLength(1)
     write(transcript, [...first, boundary(), summary('Read alpha.log'), toolUse('t2', 'Bash', { command: 'cat beta.log' }), toolResult('t2', log('beta'))])
     const two = catalogOf(hook(start, home).out)

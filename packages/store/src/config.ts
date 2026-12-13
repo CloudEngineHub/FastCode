@@ -22,15 +22,25 @@ export interface LightShadowConfig {
   readonly mode: MechanismMode
 }
 
+/** Lean: the rules for writing the least code and the codebase map, given to the model at the start of a conversation. */
+export interface LeanConfig {
+  /** `apply` gives them; `off` does not (`observe` means the same as `off`: there is nothing to observe). */
+  readonly mode: MechanismMode
+  /** The map of what the codebase already has, after the rules. */
+  readonly map: boolean
+}
+
 export interface TokenWiseConfig {
   readonly economy: EconomyConfig
   readonly lightshadow: LightShadowConfig
+  readonly lean: LeanConfig
   readonly artifacts: { readonly retentionDays: number }
 }
 
 export const DEFAULT_CONFIG: TokenWiseConfig = Object.freeze({
   economy: Object.freeze({ mode: 'apply' as const, minimumSavedTokens: 16, commandNormalization: true, evidence: true, learnedRules: true }),
   lightshadow: Object.freeze({ mode: 'apply' as const }),
+  lean: Object.freeze({ mode: 'apply' as const, map: true }),
   artifacts: Object.freeze({ retentionDays: 14 }),
 })
 
@@ -87,12 +97,26 @@ function mergeShadow(base: LightShadowConfig, input: unknown, where: string, pro
   return next
 }
 
+function mergeLean(base: LeanConfig, input: unknown, where: string, problems: string[], lowerOnly = false): LeanConfig {
+  if (input === undefined) return base
+  if (!record(input)) { problems.push(`${where}: lean must be an object`); return base }
+  let next = { ...base }
+  for (const [key, value] of Object.entries(input)) {
+    if (key === 'mode' && typeof value === 'string' && MODES.has(value)) {
+      const mode = value as MechanismMode
+      if (!lowerOnly || RANK[mode] <= RANK[next.mode]) next = { ...next, mode }
+    } else if (key === 'map' && typeof value === 'boolean') next = { ...next, map: lowerOnly ? next.map && value : value }
+    else problems.push(`${where}: invalid lean.${key}`)
+  }
+  return next
+}
+
 /**
  * User file `<data>/config.json`, then project file `<cwd>/.tokenwise/config.json`
- * (`output` and `compaction` settings only, and it can only lower the mode or switch command
- * rewriting off, so a cloned repository can neither change retention nor
+ * (`output`, `compaction` and `lean` settings only, and it can only lower the mode or switch command
+ * rewriting or the map off, so a cloned repository can neither change retention nor
  * re-enable what the user turned off), then `TOKENWISE_OUTPUT=apply|observe|off`,
- * `TOKENWISE_COMPACTION=apply|observe|off` and `TOKENWISE_DISABLE=1`.
+ * `TOKENWISE_COMPACTION=apply|observe|off`, `TOKENWISE_LEAN=apply|off` and `TOKENWISE_DISABLE=1`.
  */
 export function loadConfig(options: { dataDir: string; cwd?: string; env?: NodeJS.ProcessEnv }): LoadedConfig {
   const env = options.env ?? process.env
@@ -100,6 +124,7 @@ export function loadConfig(options: { dataDir: string; cwd?: string; env?: NodeJ
   const sources: string[] = []
   let economy: EconomyConfig = DEFAULT_CONFIG.economy
   let lightshadow: LightShadowConfig = DEFAULT_CONFIG.lightshadow
+  let lean: LeanConfig = DEFAULT_CONFIG.lean
   let retentionDays = DEFAULT_CONFIG.artifacts.retentionDays
   const files = [{ path: join(options.dataDir, 'config.json'), project: false },
     ...options.cwd === undefined ? [] : [{ path: join(options.cwd, '.tokenwise', 'config.json'), project: true }]]
@@ -112,6 +137,7 @@ export function loadConfig(options: { dataDir: string; cwd?: string; env?: NodeJ
     for (const [key, section] of Object.entries(value)) {
       if (key === 'output') economy = mergeEconomy(economy, section, file.path, problems, file.project)
       else if (key === 'compaction') lightshadow = mergeShadow(lightshadow, section, file.path, problems, file.project)
+      else if (key === 'lean') lean = mergeLean(lean, section, file.path, problems, file.project)
       else if (key === 'artifacts' && !file.project && record(section) && Object.keys(section).every(item => item === 'retentionDays')
         && Number.isSafeInteger(section.retentionDays) && (section.retentionDays as number) >= 1 && (section.retentionDays as number) <= 3650) {
         retentionDays = section.retentionDays as number
@@ -130,16 +156,37 @@ export function loadConfig(options: { dataDir: string; cwd?: string; env?: NodeJ
     if (MODES.has(shadowForced)) lightshadow = { mode: shadowForced as MechanismMode }
     else problems.push(`TOKENWISE_COMPACTION: expected apply, observe or off`)
   }
+  const leanForced = env.TOKENWISE_LEAN?.trim()
+  if (leanForced) {
+    sources.push('TOKENWISE_LEAN')
+    if (MODES.has(leanForced)) lean = { ...lean, mode: leanForced as MechanismMode }
+    else problems.push(`TOKENWISE_LEAN: expected apply or off`)
+  }
   if (env.TOKENWISE_DISABLE === '1') {
     sources.push('TOKENWISE_DISABLE')
     economy = { ...economy, mode: 'off' }
     lightshadow = { mode: 'off' }
+    lean = { ...lean, mode: 'off' }
   }
   if (problems.length) {
     economy = { ...economy, mode: 'off' }
     lightshadow = { mode: 'off' }
+    lean = { ...lean, mode: 'off' }
   }
-  return { config: { economy, lightshadow, artifacts: { retentionDays } }, sources, problems }
+  return { config: { economy, lightshadow, lean, artifacts: { retentionDays } }, sources, problems }
+}
+
+/**
+ * Switch Lean on or off in the user file `<data>/config.json`, keeping its
+ * other settings. Throws when the file is there but is not a JSON object, so
+ * a broken file is not overwritten.
+ */
+export function writeLeanMode(dataDir: string, mode: 'apply' | 'off'): void {
+  const path = join(dataDir, 'config.json')
+  const value = readJson(path) ?? {}
+  if (!record(value)) throw new Error(`${path}: expected a JSON object`)
+  const lean = record(value.lean) ? value.lean : {}
+  writeFileSync(path, JSON.stringify({ ...value, lean: { ...lean, mode } }, null, 2) + '\n', { mode: 0o600 })
 }
 
 /** Prune at most once a day; returns the number of removed originals, or undefined when skipped. */

@@ -40,7 +40,8 @@ export function shadowScript(commands = seqCommands()) {
     }
     if (state.recalledId === undefined) {
       const catalog = request.messages.map(message => textOf(message.content)).join('\n').match(CATALOG)?.[0]
-      const id = catalog?.match(/observation_id: (o-[a-f0-9]{12}) \| tool: bash/)?.[1]
+      // A catalog line: the observation_id, the call, then (for the newest) the tool and size.
+      const id = catalog?.match(/^(o-[a-f0-9]{12}) "[^"\n]*" \| tool: bash/m)?.[1]
       if (!id) return { content: 'no catalog' }
       if (!request.tools.some(tool => tool.function?.name === 'tokenwise_recall')) return { content: 'no recall tool' }
       state.recalledId = id

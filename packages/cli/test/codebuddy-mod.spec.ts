@@ -74,9 +74,9 @@ describe('CodeBuddy LightShadow mod', () => {
     const text = (stored.passed!.message as { content: { text: string }[] }).content[0]!.text
     expect(text).toMatch(/^<conversation_history_summary>\n<summary>\n1\. The export has 400 rows\./u)
     expect(text).toContain('"Check the export file."')
-    expect(text).toContain('call: "cat export.csv"')
+    expect(text).toContain('"cat export.csv"')
     expect(text).toMatch(/<\/tokenwise-observation-catalog>\n<\/summary>\n<\/conversation_history_summary>$/u)
-    const id = /observation_id: (o-[a-f0-9]{12})/u.exec(text)![1]!
+    const id = /^(o-[a-f0-9]{12}) /mu.exec(text)![1]!
     expect((await fire('tool.check', { tool: 'mcp__tokenwise__tokenwise_recall' })).answer).toEqual({ decision: 'allow' })
     const recalled = await fire('tool.call', { tool: 'tokenwise_recall', tool_use_id: 'x', observation_id: id, query: 'row 222:' })
     // The direct call could not start, so the shell was tried next; cmd was never needed.

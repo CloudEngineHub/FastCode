@@ -42,7 +42,7 @@ tokenwise.register(Ctx())
 tokenwise._remember_session(tool_name="terminal", session_id="sess-1", tool_call_id="call-1", args={})
 print(json.dumps({"hooks": hooks, "out": tokenwise._transform(command="pytest", output=${JSON.stringify(output)}, returncode=1, task_id="default", env_type="local", tool_call_id="call-1")}))`,
     { TOKENWISE_BIN: tokenwise.script })
-    expect(JSON.parse(result)).toEqual({ hooks: ['pre_tool_call', 'transform_terminal_output', 'transform_tool_result'], out: 'projected' })
+    expect(JSON.parse(result)).toEqual({ hooks: ['pre_tool_call', 'pre_llm_call', 'transform_terminal_output', 'transform_tool_result'], out: 'projected' })
     expect(tokenwise.argv()).toBe('hook hermes')
     expect(tokenwise.sent()).toMatchObject({ hook_event_name: 'transform_terminal_output', command: 'pytest', output, returncode: 1,
       session_id: 'sess-1', task_id: 'default', tool_call_id: 'call-1', env_type: 'local' })
@@ -100,8 +100,8 @@ class Old:
 tokenwise.register(Old())
 print(json.dumps({"hooks": sorted(k for k in hooks if k != "old"), "old": hooks["old"], "posted": posted}))`, { TOKENWISE_BIN: tokenwise.script })
     // A Hermes without post_message gets no session hook.
-    expect(JSON.parse(result)).toEqual({ hooks: ['on_session_start', 'post_llm_call', 'pre_tool_call', 'transform_terminal_output', 'transform_tool_result'],
-      old: ['pre_tool_call', 'transform_terminal_output', 'transform_tool_result'],
+    expect(JSON.parse(result)).toEqual({ hooks: ['on_session_start', 'post_llm_call', 'pre_llm_call', 'pre_tool_call', 'transform_terminal_output', 'transform_tool_result'],
+      old: ['pre_tool_call', 'pre_llm_call', 'transform_terminal_output', 'transform_tool_result'],
       posted: ['TokenWise: output from make keeps coming back long.'] })
     // Told only once posted.
     expect(tokenwise.argv()).toBe('notice hermes --told')
@@ -153,7 +153,7 @@ print(json.dumps(posted))`, { TOKENWISE_BIN: tokenwise.script })
     const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string
     expect(manifest).toContain('name: tokenwise\n')
     expect(manifest).toContain(`version: "${version}"\n`)
-    expect(manifest).toContain('provides_hooks:\n  - pre_tool_call\n  - transform_terminal_output\n  - transform_tool_result\n  - on_session_start\n  - post_llm_call\n')
+    expect(manifest).toContain('provides_hooks:\n  - pre_tool_call\n  - pre_llm_call\n  - transform_terminal_output\n  - transform_tool_result\n  - on_session_start\n  - post_llm_call\n')
   })
 })
 
@@ -221,7 +221,7 @@ tokenwise.register(Ctx())
 engine = engines[0]
 out = engine.compress(json.loads(${JSON.stringify(history)}))
 summary = next(m["content"] for m in out if m.get("_compressed_summary"))
-ids = __import__("re").findall(r"observation_id: (o-[a-f0-9]{12})", summary)
+ids = __import__("re").findall(r"(?m)^(o-[a-f0-9]{12}) ", summary)
 recall = json.loads(engine.handle_tool_call("tokenwise_recall", {"observation_id": ids[0], "query": "head 250:"}))
 print(json.dumps({"name": engine.name, "prompt": engine.last_prompt, "summary": summary, "head": out[1]["content"], "ids": ids,
   "tools": [t["name"] for t in engine.get_tool_schemas()], "recall": recall}))`, { TOKENWISE_BIN: realLc(home) })

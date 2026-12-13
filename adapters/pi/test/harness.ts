@@ -17,6 +17,8 @@ function agentDir(): string {
 export interface PiRun {
   /** Tool-result contents of every request after the first, as the provider received them. */
   readonly seen: unknown[][]
+  /** The system prompt of the first request. */
+  readonly system: string | undefined
   readonly sessionFile: string
   readonly sessionId: string
 }
@@ -42,10 +44,16 @@ export async function runPi(options: { cwd: string; extension: ExtensionFactory;
       sessionManager: SessionManager.create(options.cwd, join(dir, 'sessions')), settingsManager: SettingsManager.inMemory() })
     await session.bindExtensions({})
     const seen: unknown[][] = []
+    let system: string | undefined
     const capture = (context: { messages: { role: string; content: unknown }[] }) =>
       seen.push(context.messages.filter(message => message.role === 'toolResult').map(message => message.content))
     faux.setResponses([
-      ...options.commands.map((command, index) => (context: { messages: { role: string; content: unknown }[] }) => {
+      ...options.commands.map((command, index) => (context: { systemPrompt?: string; messages: { role: string; content: unknown }[] }) => {
+        // pi 1.1 carries the prompt in the transcript's system messages.
+        if (index === 0) {
+          system = context.systemPrompt ?? context.messages.filter(message => message.role === 'system').map(message => typeof message.content === 'string' ? message.content
+            : Array.isArray(message.content) ? message.content.map(part => (part as { text?: string }).text ?? '').join('') : '').join('\n')
+        }
         if (index > 0) capture(context)
         const call = typeof command === 'string' ? { tool: 'bash', args: { command } } : command
         return fauxAssistantMessage(fauxToolCall(call.tool, call.args), { stopReason: 'toolUse' })
@@ -53,7 +61,7 @@ export async function runPi(options: { cwd: string; extension: ExtensionFactory;
       (context: { messages: { role: string; content: unknown }[] }) => { capture(context); return fauxAssistantMessage('done') },
     ])
     await session.prompt('go')
-    const result = { seen, sessionFile: session.sessionManager.getSessionFile()!, sessionId: session.sessionManager.getSessionId() }
+    const result = { seen, system, sessionFile: session.sessionManager.getSessionFile()!, sessionId: session.sessionManager.getSessionId() }
     session.dispose()
     return result
   } finally {
@@ -107,7 +115,7 @@ export async function runPiWithCompaction(options: {
     const compaction = await session.compact()
     faux.setResponses(options.after.map(step => (context: FauxContext) => { record(context); return step(context) }))
     await session.prompt('continue')
-    const result = { seen: [], sessionFile: session.sessionManager.getSessionFile()!, sessionId: session.sessionManager.getSessionId(),
+    const result = { seen: [], system: undefined, sessionFile: session.sessionManager.getSessionFile()!, sessionId: session.sessionManager.getSessionId(),
       requests, compaction, activeTools: session.getActiveToolNames() }
     session.dispose()
     return result

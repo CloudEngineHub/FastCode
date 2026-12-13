@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { sha256 } from '@tokenwise/core'
+import { estimateTokens, sha256 } from '@tokenwise/core'
 import type { ArtifactPort, ArtifactRef, JournalRecord, ShadowCheckpointRecord } from '@tokenwise/protocol'
-import { catalogIds, recallFromJournal, shadowCatalog, shadowCheckpoint, shadowMessagesFrom } from '../src/index.ts'
+import { ASSISTED_CATALOG_TOKENS, catalogIds, recallFromJournal, shadowCatalog, shadowCheckpoint, shadowMessagesFrom } from '../src/index.ts'
 import type { ShadowMessage, ShadowStore } from '../src/index.ts'
 
 class MemoryArtifacts implements ArtifactPort {
@@ -49,7 +49,7 @@ describe('shadowCatalog (assisted tier)', () => {
     const first = shadowCatalog({ host: 'claude', sessionId: 's1', messages: span('alpha'), toolName: 'mcp__tokenwise__tokenwise_recall' }, store)
     expect(first).toMatchObject({ references: 1, added: 1 })
     expect(first.text).toContain('mcp__tokenwise__tokenwise_recall')
-    expect(first.text).toContain('call: "cat alpha.log"')
+    expect(first.text).toMatch(/^o-[a-f0-9]{12} "cat alpha\.log" \| tool: Bash/mu)
     const second = shadowCatalog({ host: 'claude', sessionId: 's1', messages: span('beta') }, store)
     // The second compaction lists the first one's reference again.
     expect(second).toMatchObject({ references: 2, added: 1 })
@@ -79,7 +79,18 @@ describe('shadowCatalog under a tight budget', () => {
     expect(result.text.length).toBeLessThan(2_000 * 4 + 1_000)
     // About 70 characters per call-only line: well over the ~40 that fit with excerpts.
     expect(result.references).toBeGreaterThan(80)
-    expect(result.text).toContain('call: "cat part-299.log"')
+    expect(result.text).toMatch(/^o-[a-f0-9]{12} "cat part-299\.log"$/mu)
+  })
+
+  it('stays within ASSISTED_CATALOG_TOKENS whatever budget the host leaves', () => {
+    const store = memoryStore()
+    const messages: ShadowMessage[] = Array.from({ length: 300 }, (_, i) => ({ role: 'tool' as const, text: log(60, `part${i}`), toolName: 'Bash', callId: `c${i}`, call: `cat part-${i}.log` }))
+    const result = shadowCatalog({ host: 'codex', sessionId: 's1', messages, budgetTokens: 4_800 }, store)
+    const catalog = result.text.slice(result.text.indexOf('<tokenwise-observation-catalog>'))
+    expect(estimateTokens(catalog)).toBeLessThanOrEqual(ASSISTED_CATALOG_TOKENS + 50)
+    // The newest are the ones kept.
+    expect(result.text).toMatch(/"cat part-299\.log"/u)
+    expect(result.text).not.toMatch(/"cat part-0\.log"/u)
   })
 })
 

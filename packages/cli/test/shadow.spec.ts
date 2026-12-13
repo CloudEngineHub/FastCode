@@ -40,7 +40,7 @@ describe('tokenwise shadow', () => {
     const result = JSON.parse(tokenwise(['shadow', 'catalog'], home, JSON.stringify({ host: 'claude', session_id: 's1', messages, tool_name: 'mcp__tokenwise__tokenwise_recall' })).out)
     expect(result).toMatchObject({ references: 1, added: 1 })
     expect(result.text).toContain('mcp__tokenwise__tokenwise_recall')
-    const id = /observation_id: (o-[a-f0-9]{12})/u.exec(result.text)![1]!
+    const id = /^(o-[a-f0-9]{12}) /mu.exec(result.text)![1]!
     const recall = tokenwise(['recall', id, '--query', 'row 321:', '--session', 's1', '--host', 'claude'], home)
     expect(recall.status).toBe(0)
     expect(recall.out).toContain(`row 321: checksum ${(321 * 7919) % 10007}`)
@@ -69,7 +69,7 @@ describe('tokenwise mcp', () => {
   it('answers initialize, tools/list and tools/call over stdio', () => {
     const home = temp()
     const catalog = JSON.parse(tokenwise(['shadow', 'catalog'], home, JSON.stringify({ host: 'codex', session_id: 's9', messages })).out)
-    const id = /observation_id: (o-[a-f0-9]{12})/u.exec(catalog.text)![1]!
+    const id = /^(o-[a-f0-9]{12}) /mu.exec(catalog.text)![1]!
     const input = [
       { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } },
       { jsonrpc: '2.0', method: 'notifications/initialized' },

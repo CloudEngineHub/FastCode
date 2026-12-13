@@ -6,6 +6,37 @@ First open-source release line: compact tool output on nine hosts and any shell,
 recoverable compaction on every host whose plugin interface
 allows it (in full on five, assisted on three), and self-evolving filters. (0.1.0 and 0.2.0 were never published; their contents are part of this release.)
 
+- **Lean**: each conversation starts with short rules for writing the least
+  code that fully solves the task (reuse what the codebase, the standard
+  library or an installed dependency already has; nothing unrequested; never
+  cut validation, error handling, security, accessibility or anything asked
+  for; one small test for new logic), followed by a map of what the codebase
+  already defines, folder by folder, so reusing it costs no search. Tests,
+  vendored and generated code (an OpenAPI client, a route table) and generic
+  names (`main`, `index`, `Route`) are left out of the map, which is at most
+  1,500 characters and is built in milliseconds. About 120 tokens of rules,
+  plus the map. Claude Code gets them at a new, resumed-without-them, cleared
+  or compacted conversation and in every subagent; Codex, CodeBuddy and
+  Copilot at a session start; Grok with the first tool result after a start
+  or a compaction (it keeps no session-start context); OpenCode and pi after
+  their system prompt, the same text all conversation long so the prompt
+  cache holds; Hermes before the model call that needs them; DeepSeek Harness
+  as one message of its own (`tokenwise-lean`, shown as injected context) in
+  the first step of a conversation that does not hold it. On by default;
+  `tokenwise lean off` turns it off (`TOKENWISE_LEAN=off` for one run; a
+  project's `.tokenwise/config.json` can turn it or its map off). What it puts
+  in front of the model is listed with TokenWise's own text in
+  `tokenwise report`.
+- The catalog of results a compaction removed is smaller. Each line starts
+  with the observation_id and names the command without its leading
+  `cd DIR &&` steps, which in real catalogs filled most of the line, in at
+  most 80 characters. A catalog added after the host's own summary (Claude
+  Code, Codex, Grok) holds at most 1,200 tokens instead of up to 2,000
+  (4,800 on Codex). Replayed over 137 real catalogs, it averages 839 tokens
+  instead of 1,397 and still lists every result the agents went on to
+  recall that the old catalogs listed. Catalogs written before still carry
+  their IDs into the next compaction.
+
 - Token counts follow what a tokenizer spends on characters other than
   ASCII: about one token for a CJK character or accented letter, two for an
   emoji or a Miscellaneous Technical symbol such as Vitest's `⎯` (a tokenizer

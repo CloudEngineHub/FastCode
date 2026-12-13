@@ -35,7 +35,7 @@ function fakeSummarizer(summary = 'We ran seq and grep while fixing retry_backof
 const catalogId = (messages: { role: string; content: unknown }[]) => {
   for (const message of messages) {
     const text = typeof message.content === 'string' ? message.content : textOf(message.content)
-    const match = /observation_id: (o-[a-f0-9]{12}) \| tool: bash \| call: "[^"\n]+" \| bytes: (\d+)(?! \| original)/.exec(text)
+    const match = /^(o-[a-f0-9]{12}) "[^"\n]+" \| tool: bash \| bytes: (\d+)(?! \| original)/m.exec(text)
     if (match) return match[1]!
   }
   return undefined

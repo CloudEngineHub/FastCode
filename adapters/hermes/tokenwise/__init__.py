@@ -205,6 +205,43 @@ def _turn_notice(ctx):
     return end
 
 
+# Lean's rules start with this sentence: a conversation whose history holds it has them.
+_LEAN_MARK = "Write the least code that fully solves the task."
+
+
+def _holds_lean(history: Any) -> bool:
+    for message in history or []:
+        if not isinstance(message, dict):
+            continue
+        for key in ("api_content", "content"):
+            value = message.get(key)
+            if isinstance(value, str) and _LEAN_MARK in value:
+                return True
+    return False
+
+
+def _lean(session_id: str = "", conversation_history: Any = None, **_: Any) -> Optional[dict]:
+    """pre_llm_call: Lean's rules and codebase map, when the conversation does not hold them (a new one, or one a
+    compaction rewrote). Hermes keeps a hook's context with the message it came with and replays it, so the text
+    goes once and the prompt cache holds."""
+    if os.environ.get("TOKENWISE_DISABLE", "").strip() in ("1", "true", "yes") or _holds_lean(conversation_history):
+        return None
+    tokenwise = _lc()
+    if not tokenwise:
+        return None
+    payload = {"hook_event_name": "pre_llm_call", "session_id": session_id or "", "cwd": os.getcwd()}
+    try:
+        done = subprocess.run([tokenwise, "hook", "hermes"], input=json.dumps(payload), capture_output=True,
+                              text=True, encoding="utf-8", timeout=_TIMEOUT_S)
+        if done.returncode != 0 or not done.stdout.strip():
+            return None
+        context = json.loads(done.stdout).get("context")
+    except Exception:  # Fail-open: the conversation goes on without Lean.
+        logger.debug("tokenwise: lean context failed", exc_info=True)
+        return None
+    return {"context": context} if isinstance(context, str) and context else None
+
+
 def _engine_selected() -> bool:
     try:
         from hermes_cli.config import load_config_readonly
@@ -216,6 +253,10 @@ def _engine_selected() -> bool:
 
 def register(ctx) -> None:
     ctx.register_hook("pre_tool_call", _remember_session)
+    try:
+        ctx.register_hook("pre_llm_call", _lean)
+    except Exception:  # A Hermes without the hook: no Lean, everything else as before.
+        logger.debug("tokenwise: pre_llm_call unavailable", exc_info=True)
     ctx.register_hook("transform_terminal_output", _transform)
     try:  # Hermes 0.22.5+ (older ones refuse an unknown hook name).
         ctx.register_hook("transform_tool_result", _transform_result)

@@ -111,7 +111,7 @@ export interface ShadowReference {
   readonly callId: string | null
   /** At most 320 bytes: the first two and last two non-empty lines. */
   readonly excerpt: string
-  /** What produced it, in one line of at most 160 characters: the command, the path read, or the call's arguments. */
+  /** What produced it, in one line of at most 80 characters (160 before 0.3.1): the command, the path read, or the call's arguments. */
   readonly call?: string
   /** The complete output, when Economy delivered a shortened projection of it. */
   readonly original?: ArtifactRef
@@ -155,7 +155,24 @@ export interface ShadowRecallRecord extends JournalBase {
   readonly bytes: number
 }
 
-export type JournalRecord = EconomyRecord | CommandRewriteRecord | SubagentRecord | ShadowCheckpointRecord | ShadowRecallRecord
+/**
+ * Lean: the rules for writing the least code, and the map of what the
+ * codebase has, given to the model at the start of a conversation (or a
+ * subagent's, or again after a compaction). `tokens` is what that put in
+ * front of the model, counted as TokenWise's own text in `tokenwise report`.
+ */
+export interface LeanContextRecord extends JournalBase {
+  readonly type: 'lean/context'
+  /** What the host was starting: a conversation, a resumed or cleared one, one after a compaction, a subagent's. */
+  readonly event: 'startup' | 'resume' | 'clear' | 'compact' | 'subagent'
+  readonly tokens: number
+  /** Of `tokens`, the map's (0 without one). */
+  readonly mapTokens: number
+  /** The text itself: hosts that send it with every request (in the system prompt) send this same text all conversation long. */
+  readonly text?: string
+}
+
+export type JournalRecord = EconomyRecord | CommandRewriteRecord | SubagentRecord | ShadowCheckpointRecord | ShadowRecallRecord | LeanContextRecord
 
 /** Private, append-only. Writes are synchronous so a short-lived `tokenwise run` never loses one. */
 export interface JournalPort {

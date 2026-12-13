@@ -9,6 +9,7 @@ import type { EconomySummary } from '@tokenwise/mechanisms'
 import { HOST_PROFILES, V0_2_SPECS, negotiate } from '@tokenwise/protocol'
 import type { ArtifactPort, JournalPort, JournalRecord, MechanismMode, Negotiation } from '@tokenwise/protocol'
 import { FileArtifactStore, FileJournal, RuleStore, collectDaily, dataDirs, loadConfig, readJournals, resolveDataDir, writableDataDir } from '@tokenwise/store'
+import type { LeanConfig } from '@tokenwise/store'
 import type { LoadedConfig } from '@tokenwise/store'
 import { bashShellResult, jobShellResult } from './bash.ts'
 import { NATIVE_TOOLS, nativeResult } from './native.ts'
@@ -74,6 +75,8 @@ export interface DshEconomy {
   shadowMode(session: { id: string; cwd?: string | undefined }): MechanismMode
   /** LightShadow as the user's own configuration and environment set it, before any session. */
   configuredShadowMode(): MechanismMode
+  /** Lean for a session: off with the plugin's mode switched off, else as configured. */
+  leanConfig(session: { id: string; cwd?: string | undefined }): LeanConfig
   journal(): JournalPort
   artifacts(): ArtifactPort
   read(sessionId: string): readonly JournalRecord[]
@@ -282,6 +285,10 @@ export function createDshEconomy(options: DshEconomyOptions): DshEconomy {
     configDir,
     shadowMode: session => negotiateFor(sessionState(session.id, session.cwd).loaded).find(item => item.mechanism === 'lightshadow')!.mode,
     configuredShadowMode: () => loadConfig({ dataDir: configDir, env }).config.lightshadow.mode,
+    leanConfig: session => {
+      const lean = sessionState(session.id, session.cwd).loaded.config.lean
+      return requestedMode() === 'off' ? { ...lean, mode: 'off' } : lean
+    },
     journal: () => storage().journal,
     artifacts: () => storage().artifacts,
     read,

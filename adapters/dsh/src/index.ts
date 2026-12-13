@@ -18,6 +18,7 @@ import type { HostContext, JobRegistry, Volatile } from './host.ts'
 import { createDshLearning } from './learning.ts'
 import type { DshLearningOptions } from './learning.ts'
 import { RECALL_TOOL, createDshShadow } from './shadow.ts'
+import { leanStep } from './lean.ts'
 
 export const name = 'tokenwise'
 export const inject = ['tools']
@@ -75,7 +76,12 @@ export function apply(ctx: HostContext, config: Config): void {
   const discover = () => { try { shadow.discover(ctx.events) } catch (error) { ctx.logger.warn(`TokenWise compaction: ${String(error)}`) } }
   discover()
   ctx.on('agent/created', () => { discover(); return undefined }, { global: true })
-  ctx.on('agent/pre-step', async (_payload, next) => { discover(); return next() }, { global: true, prepend: true })
+  // Lean: the rules and codebase map, added to the first step of a conversation that does not hold them (./lean.ts).
+  ctx.on('agent/pre-step', async (payload, next) => {
+    discover()
+    const decision = await next()
+    try { return leanStep(payload, decision, { config: session => economy.leanConfig(session), journal: () => economy.journal(), read: id => economy.read(id) }) } catch { return decision }
+  }, { global: true, prepend: true })
   economy.extraReport = () => {
     const { engines, pruners } = shadow.attached
     return engines === 0 ? ['Compaction: no DSH compaction engine found yet (it attaches when an agent starts).']
