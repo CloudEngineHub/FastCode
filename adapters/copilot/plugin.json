@@ -1,6 +1,6 @@
 {
   "name": "tokenwise",
-  "version": "0.3.0",
+  "version": "2.0.0",
   "description": "TokenWise for GitHub Copilot CLI: the model's copy of a recognized bash result is replaced by a smaller projection, failed commands included; TokenWise keeps the original, and its tokenwise_recall tool reads it again. At startup it says when the tokenwise command is missing, when a command keeps coming back long, and when a learning run finished.",
   "keywords": ["context", "tokens", "output-filtering"],
   "license": "MIT",

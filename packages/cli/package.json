@@ -1,6 +1,6 @@
 {
   "name": "@tokenwise/cli",
-  "version": "0.3.0",
+  "version": "2.0.0",
   "description": "The tokenwise command: set TokenWise up for your agents, run any command with TokenWise filtering, the agent hooks, savings reports and diagnostics.",
   "license": "MIT",
   "type": "module",

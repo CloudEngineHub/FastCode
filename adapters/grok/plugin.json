@@ -1,6 +1,6 @@
 {
   "name": "tokenwise",
-  "version": "0.3.0",
+  "version": "2.0.0",
   "description": "Deterministic shell-output filtering: the model's copy of a recognized shell result is replaced by a smaller projection; Grok and TokenWise keep the original. After a compaction, LightShadow adds the catalog of tool results it kept, and the tokenwise_recall tool reads any of them again.",
   "keywords": [
     "context",

@@ -1,6 +1,6 @@
 {
   "name": "@tokenwise/core",
-  "version": "0.3.0",
+  "version": "2.0.0",
   "description": "Host-independent TokenWise logic: deterministic tool-output filters, source maps, admission rules and the learned-rule sandbox.",
   "license": "MIT",
   "type": "module",

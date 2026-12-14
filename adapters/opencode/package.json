@@ -1,6 +1,6 @@
 {
   "name": "@tokenwise/opencode",
-  "version": "0.3.0",
+  "version": "2.0.0",
   "description": "TokenWise for OpenCode: shrinks recognized bash output (tests, builds, diffs, searches) before the model reads it, keeping the original privately.",
   "license": "MIT",
   "type": "module",

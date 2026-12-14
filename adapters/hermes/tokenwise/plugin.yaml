@@ -1,5 +1,5 @@
 name: tokenwise
-version: "0.3.0"
+version: "2.0.0"
 description: "TokenWise: replaces the terminal tool's output (and a finished background process's) with a smaller, deterministic projection when a TokenWise filter recognizes it (test runners, compilers, git status/diff, grep, find, ls, build tools). The original is kept under ~/.tokenwise. With context.engine set to tokenwise, LightShadow keeps compacted tool results recallable (tokenwise_recall). Lean gives each conversation rules for writing the least code and a map of the codebase (tokenwise lean off turns it off). Needs the tokenwise command on PATH (npm install -g @tokenwise/cli)."
 author: "TokenWise (https://github.com/HKUDS/TokenWise)"
 provides_hooks:

@@ -1,6 +1,6 @@
 {
   "name": "tokenwise",
-  "version": "0.3.0",
+  "version": "2.0.0",
   "description": "Deterministic shell-output filtering: recognized commands run through `tokenwise run`, which prints a smaller projection and keeps the original privately. After a compaction, LightShadow adds the catalog of tool results it kept, and the tokenwise_recall tool reads any of them again.",
   "keywords": [
     "context",

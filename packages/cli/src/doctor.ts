@@ -3,7 +3,7 @@ import { HOST_PROFILES, V0_2_SPECS, negotiate } from '@tokenwise/protocol'
 import { cliContext, onPath } from './context.ts'
 import { checkAgents, describeAgents } from './check.ts'
 
-export const VERSION = '0.3.0'
+export const VERSION = '2.0.0'
 
 export function doctor(options: { json?: boolean } = {}): number {
   const context = cliContext()

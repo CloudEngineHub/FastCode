@@ -1,10 +1,13 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 2.0.0 (2026-12-14)
 
 First open-source release line: compact tool output on nine hosts and any shell,
 recoverable compaction on every host whose plugin interface
-allows it (in full on five, assisted on three), and self-evolving filters. (0.1.0 and 0.2.0 were never published; their contents are part of this release.)
+allows it (in full on five, assisted on three), and self-evolving filters.
+
+This is the first TokenWise release. The earlier v1.0.1 tag belongs to
+[FastCode](FastCode/ARCHIVE.md), which remains available separately.
 
 - **Lean**: each conversation starts with short rules for writing the least
   code that fully solves the task (read what the change touches and guard

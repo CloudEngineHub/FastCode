@@ -1,6 +1,6 @@
 {
   "name": "@tokenwise/mechanisms",
-  "version": "0.3.0",
+  "version": "2.0.0",
   "description": "TokenWise mechanisms over host capability ports: compact output, compaction that keeps what it drops, learned filters and receipts.",
   "license": "MIT",
   "type": "module",

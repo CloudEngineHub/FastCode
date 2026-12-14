@@ -1,6 +1,6 @@
 {
   "name": "@tokenwise/dsh",
-  "version": "0.3.0",
+  "version": "2.0.0",
   "description": "TokenWise for DeepSeek Harness: shrinks recognized bash output (tests, builds, diffs, searches) and its own grep/glob results before the model reads them, keeping the original.",
   "license": "MIT",
   "type": "module",

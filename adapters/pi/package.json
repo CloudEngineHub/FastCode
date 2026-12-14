@@ -1,6 +1,6 @@
 {
   "name": "@tokenwise/pi",
-  "version": "0.3.0",
+  "version": "2.0.0",
   "description": "TokenWise for the pi coding agent: shrinks recognized bash output (tests, builds, diffs, searches) and its own grep/find results before the model reads them, keeping the original in the session.",
   "license": "MIT",
   "type": "module",

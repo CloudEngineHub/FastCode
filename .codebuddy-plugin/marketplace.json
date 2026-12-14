@@ -8,7 +8,7 @@
       "name": "tokenwise",
       "source": "./adapters/codebuddy",
       "description": "TokenWise for CodeBuddy Code",
-      "version": "0.3.0"
+      "version": "2.0.0"
     }
   ]
 }
