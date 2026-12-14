@@ -75,9 +75,6 @@ it, so TokenWise works around it (verified on 2.1.312):
   a PreToolUse hook lets it run without a prompt, since it only reads what
   TokenWise saved.
 
-In a real run (Haiku, compaction forced at ~35k tokens) the model answered a
-question about a file it no longer had in context by calling the recall tool.
-
 ## Learning
 
 `tokenwise setup` also installs the `tokenwise` skill: `/tokenwise` shows what

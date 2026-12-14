@@ -20,12 +20,19 @@
 
 ## 📰 News
 
-**2026-11-30**
-- **Recall for GitHub Copilot CLI**: Copilot can pull up the full original of any output TokenWise trimmed.
-- **Vitest support**: JavaScript and TypeScript test runs use about 30% fewer tokens, with every failure kept.
-- **Wider command coverage**: more of the command styles agents write are trimmed.
-- **Smarter recall**: clearer guidance whenever an agent looks back at earlier output.
-- Bug fixes and stability improvements.
+- **2026-12-14** ✂️ **Lean: agents write less code** — Rules for the least code that does the whole job, plus a map of what your codebase already has, so agents reuse instead of rebuild. On all nine agents.
+- **2026-12-02** 🎯 **Savings counted the way models count** — CJK text, emoji and table borders count as tokenizers count them, so the card, the jar and `tokenwise report` match your bill more closely.
+- **2026-11-30** 🔁 **Copilot CLI recall, and Vitest support** — Copilot pulls up the full original of any trimmed output; Vitest runs use about 30% fewer tokens, with every failure kept.
+
+<details>
+<summary>Earlier news</summary>
+
+- **2026-11-24** 🧩 **Compound commands, step by step** — Each step of `a && b; c` is trimmed with its own filter, and the card shows "X% off" for the outputs TokenWise trimmed.
+- **2026-11-23** 🚀 **TokenWise is out** — Trimmed tool output on nine agents and any shell, compaction that can recall what it removed, and filters that learn from your workflows. MIT licensed.
+
+</details>
+
+<sub>Every change is in the [changelog](CHANGELOG.md).</sub>
 
 ## Why TokenWise?
 

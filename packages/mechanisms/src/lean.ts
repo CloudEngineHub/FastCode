@@ -15,7 +15,8 @@ import type { LeanConfig } from '@tokenwise/store'
  * has less of its own text in every later request.
  */
 export const LEAN_RULES = 'Write the least code that fully solves the task. First read the code the change touches and find every caller, '
-  + 'test and config it must reach. Prefer, in order: not building it, what the codebase already has, the standard library or '
+  + 'test and config it must reach, and what it could break or expose for users (lost or leaked data, callers that stop working): '
+  + 'preventing that is part of the task, not extra code. Prefer, in order: not building it, what the codebase already has, the standard library or '
   + 'platform, an installed dependency, then minimal new code. No unrequested abstractions, options or "for later" code. Never '
   + 'cut validation, error handling, security, accessibility or anything asked for. New non-trivial logic gets one small test. '
   + 'End with one line on what you skipped.'

@@ -7,14 +7,15 @@ recoverable compaction on every host whose plugin interface
 allows it (in full on five, assisted on three), and self-evolving filters. (0.1.0 and 0.2.0 were never published; their contents are part of this release.)
 
 - **Lean**: each conversation starts with short rules for writing the least
-  code that fully solves the task (reuse what the codebase, the standard
-  library or an installed dependency already has; nothing unrequested; never
-  cut validation, error handling, security, accessibility or anything asked
-  for; one small test for new logic), followed by a map of what the codebase
+  code that fully solves the task (read what the change touches and guard
+  what it could break or expose for users; reuse what the codebase, the
+  standard library or an installed dependency already has; nothing
+  unrequested; never cut validation, error handling, security, accessibility
+  or anything asked for; one small test for new logic), followed by a map of what the codebase
   already defines, folder by folder, so reusing it costs no search. Tests,
   vendored and generated code (an OpenAPI client, a route table) and generic
   names (`main`, `index`, `Route`) are left out of the map, which is at most
-  1,500 characters and is built in milliseconds. About 120 tokens of rules,
+  1,500 characters and is built in milliseconds. About 165 tokens of rules,
   plus the map. Claude Code gets them at a new, resumed-without-them, cleared
   or compacted conversation and in every subagent; Codex, CodeBuddy and
   Copilot at a session start; Grok with the first tool result after a start
@@ -29,13 +30,10 @@ allows it (in full on five, assisted on three), and self-evolving filters. (0.1.
   `tokenwise report`.
 - The catalog of results a compaction removed is smaller. Each line starts
   with the observation_id and names the command without its leading
-  `cd DIR &&` steps, which in real catalogs filled most of the line, in at
-  most 80 characters. A catalog added after the host's own summary (Claude
+  `cd DIR &&` steps, in at most 80 characters. A catalog added after the host's own summary (Claude
   Code, Codex, Grok) holds at most 1,200 tokens instead of up to 2,000
-  (4,800 on Codex). Replayed over 137 real catalogs, it averages 839 tokens
-  instead of 1,397 and still lists every result the agents went on to
-  recall that the old catalogs listed. Catalogs written before still carry
-  their IDs into the next compaction.
+  (4,800 on Codex). Catalogs written before still carry their IDs into the
+  next compaction.
 
 - Token counts follow what a tokenizer spends on characters other than
   ASCII: about one token for a CJK character or accented letter, two for an
@@ -44,8 +42,7 @@ allows it (in full on five, assisted on three), and self-evolving filters. (0.1.
   long run of one symbol, such as a `─` table border. ASCII stays four
   characters a token. Before, every character counted a quarter, so a failing
   Vitest run that was 25% shorter showed 4%; it now shows 21%. What is
-  shortened is unchanged: replayed on 4,303 recorded outputs, no decision
-  flips.
+  shortened is unchanged.
 - A call whose stdout and stderr were filtered apart (`tokenwise run`) counts
   both streams in the card, the jar and `tokenwise report`. Before, the second
   stream's decision was taken for the first journaled again, so a run whose
@@ -389,8 +386,7 @@ allows it (in full on five, assisted on three), and self-evolving filters. (0.1.
   limited to paths (`git diff -- a.ts`) stay whole: that is how the agent
   reads a long hunk a broader diff previewed.
 - Every filter is TokenWise code under the MIT license: the 63 declarative
-  rules adapted from RTK, which never applied in real sessions recorded on
-  eight agents, are gone, with their Apache-2.0 notices. Filter runtime
+  rules adapted from RTK are gone, with their Apache-2.0 notices. Filter runtime
   `static-v12`: the remaining conformance cases are unchanged.
 - Claude Code filters failed commands outside bypassPermissions mode too:
   PostToolUse sees only successful calls, so a command is wrapped in
@@ -398,8 +394,7 @@ allows it (in full on five, assisted on three), and self-evolving filters. (0.1.
   permission rules allow and no deny or ask rule could match. Anything else
   runs as written. (RTK solves the same problem by reimplementing each agent's
   permission checks; this is the conservative part of that.) A trailing
-  `2>&1` counts as one simple command (seen in a live session, where the
-  failing run otherwise went to Claude Code's own 10,000-character cut).
+  `2>&1` counts as one simple command.
 - Commands worth learning from are named by the command inside a loop or a
   condition (`for t in …; do pytest …; done` reads as `pytest`, not `for t`).
 - Commands are recognized behind runner prefixes, as RTK and snip do:
@@ -412,7 +407,7 @@ allows it (in full on five, assisted on three), and self-evolving filters. (0.1.
   recorded output is worth learning from and when a run finished. New
   learners: `codebuddy` and `grok`, with the shell limited to `./check` and
   `./try`.
-- Found in real sessions and fixed:
+- Fixed:
   - Claude Code, Grok and Hermes now pass every shell output they report
     after the fact through the full decision, not only commands a built-in
     filter recognizes: a learned rule for a project's own script, or for
@@ -467,8 +462,7 @@ allows it (in full on five, assisted on three), and self-evolving filters. (0.1.
   long session within 8% of the span's tokens (only the newest 40 in full,
   older ones by their call), instead of the newest 200. A result DeepSeek
   Harness's pruner had cut is referenced by its complete text. On pi, a
-  summary that fails (it ran past pi's output budget once in a real ~1M-token
-  span) is redone with pi's own instructions and the references are kept; a
+  summary that fails is redone with pi's own instructions and the references are kept; a
   checkpoint that falls back records the error in the journal.
   A compaction right after another, whose span is mostly the previous
   checkpoint, lists the carried references by their call alone when the full
@@ -505,8 +499,7 @@ allows it (in full on five, assisted on three), and self-evolving filters. (0.1.
 - A command ending in `2>&1` or `| tee <file>` (agents add them to most
   test runs, as in `cd /repo && python3 -m pytest -v 2>&1 | tee run.txt`) is
   recognized like the command without them; before, its output passed
-  through unfiltered. Found in real
-  agent sessions, where it hid the largest outputs (a 31 KB pytest run).
+  through unfiltered.
 - A shortened output carries no text of TokenWise's own: the model reads the
   projection alone. Its original stays saved; once a compaction takes it out
   of the conversation, the catalog names it and the recall tool reads it.

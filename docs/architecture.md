@@ -237,14 +237,9 @@ TokenWise changes what the span becomes:
    (first two and last two non-empty lines, at most 320 bytes), when that
    saves tokens. Each catalog line starts with the reference's ID. The
    catalog lists the newest references whose lines fit 8% of the span's
-   tokens (4k to 40k), the newest 40 with their excerpts; in a real DeepSeek
-   session on DSH that compacted 470k tokens, an earlier cap of 200
-   references had left the first ~360 reads saved but unnamed, so the agent
-   could not ask for them. A catalog added after the host's own summary
-   (Claude Code, Codex, Grok) holds at most 1,200 tokens: replayed over 137
-   real catalogs, that listed every result the agents went on to recall that
-   the earlier 2,000-token catalogs listed (4,800 on Codex), at 839 tokens on
-   average instead of 1,397. A result TokenWise shortened also names its
+   tokens (4k to 40k), the newest 40 with their excerpts. A catalog added
+   after the host's own summary (Claude Code, Codex, Grok) holds at most
+   1,200 tokens. A result TokenWise shortened also names its
    complete original.
 2. **Summarize the span** with the host's own summarizer and model (pi's
    `compact()`, DSH's `BasicCompactionEngine.summarize`), with tool results
@@ -285,9 +280,11 @@ later request, which costs as much as what it reads. Lean puts two things in
 front of the model once, when a conversation starts (`@tokenwise/mechanisms`
 lean.ts):
 
-1. **The rules** (about 120 tokens): write the least code that fully solves
+1. **The rules** (about 165 tokens): write the least code that fully solves
    the task; first read the code the change touches and find every caller,
-   test and config it must reach; prefer, in order, not building it, what the
+   test and config it must reach, and what it could break or expose for
+   users (lost or leaked data, callers that stop working), since preventing
+   that is part of the task; prefer, in order, not building it, what the
    codebase has, the standard library or platform, an installed dependency,
    then minimal new code; nothing unrequested; never cut validation, error
    handling, security, accessibility or anything asked for; one small test

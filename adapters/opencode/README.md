@@ -54,8 +54,7 @@ Through OpenCode's compaction hooks (all `experimental.*`; verified on
 summary, your messages word for word, the catalog), which OpenCode stores
 and replays. The plugin also registers the `tokenwise_recall` tool. Every
 hook catches everything: an uncaught error would abort OpenCode's
-compaction. In a real run with two automatic compactions in one turn, the
-model answered from one recall.
+compaction.
 
 ## The tokenwise skill and the startup notice
 
