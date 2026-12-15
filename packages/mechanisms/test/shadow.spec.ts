@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { sha256 } from '@tokenwise/core'
 import type { ArtifactPort, ArtifactRef, ShadowReference } from '@tokenwise/protocol'
@@ -215,6 +216,31 @@ describe('recall', () => {
     expect(folded).toMatchObject({ ok: true, text: expect.stringContaining('line 1000: value 7000') })
     const whole = recallObservation({ observation_id: reference.id, query: 'KeyError' }, { lookup, artifacts, windowBytes: 1_000_000 })
     expect(whole).toEqual({ ok: true, text: big, complete: true, id: reference.id })
+  })
+
+  it('keeps the Vitest summary hit and all matching failures in the window, through the last code frame', () => {
+    const text = readFileSync(new URL('../../core/test/fixtures/js/vitest-fail-many.txt', import.meta.url), 'utf8')
+    const artifacts = new MemoryArtifacts()
+    const ref = externalizeCut(text, { artifacts, tool: 'bash' })!
+    const query = 'item larger than all items in array'
+    const result = recallObservation({ observation_id: ref.id, query }, { lookup: () => ref, artifacts })
+    expect(result).toMatchObject({ ok: true, complete: false, lines: [1, 221] })
+    if (!result.ok) return
+    expect(result.text).toBe(text.split('\n').slice(0, 221).join('\n'))
+    expect(result.text).toContain('AssertionError: expected 4 to be 5')
+    expect(result.text).toContain('src/sortedIndex.test.ts:29:45')
+  })
+
+  it('trims to a complete Vitest failure but leaves a later unfinished hit in place', () => {
+    const artifacts = new MemoryArtifacts()
+    const failure = ' FAIL  a.test.ts > first\nAssertionError: expected 1\n⎯⎯[1/2]⎯'
+    const partial = ' FAIL  b.test.ts > first\nAssertionError: expected 2'
+    for (const next of [partial, partial.replace('first', 'other')]) {
+      const head = `preamble\n${failure}\n${next}`
+      const ref = externalizeCut(`${head}\n${'x'.repeat(9000)}`, { artifacts, tool: 'bash' })!
+      const result = recallObservation({ observation_id: ref.id, query: 'first' }, { lookup: () => ref, artifacts })
+      expect(result).toMatchObject({ ok: true, text: next === partial ? head : failure })
+    }
   })
 
   it('reads a large result around a line number', () => {

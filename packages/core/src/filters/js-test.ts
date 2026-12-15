@@ -27,6 +27,26 @@ const VITEST_FAILED_ROW = /^( +)× (.+?)(?: \d+(?:\.\d+)?m?s)?$/u
 /** A suite row in that tree: `   ❯ array with single item (3)` (a file row starts with one space). */
 const VITEST_SUITE_ROW = /^( {3,})❯ .+ \(\d+\)$/u
 
+/** Trim a recall by test name only inside its original window. Keep the first hit
+ * (possibly in the tree) and every matching failure through its numbered rule. */
+export function vitestRecallWindow(lines: readonly string[], query: string, hit: number, start: number, end: number): [number, number] {
+  const suffix = ` > ${query}`
+  const header = VITEST_FAIL.test(lines[hit]!) && lines[hit]!.endsWith(suffix)
+  if (!header && VITEST_FAILED_ROW.exec(lines[hit]!)?.[2] !== query) return [start, end]
+  let matching = false
+  let stop: number | undefined
+  for (let i = hit; i < end; i++) {
+    const text = lines[i]!
+    if (text.includes(query)) stop = undefined // Never cut off a later hit, even in a partial block.
+    if (VITEST_FAIL.test(text)) matching = text.endsWith(suffix)
+    if (matching && /^⎯{2,}\[\d+\/\d+\]⎯*$/u.test(text)) {
+      stop = i + 1
+      matching = false
+    }
+  }
+  return stop === undefined ? [start, end] : [header ? hit : start, stop]
+}
+
 const indent = (text: string): number => text.length - text.trimStart().length
 
 /**

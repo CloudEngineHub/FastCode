@@ -1,4 +1,4 @@
-import { estimateTokens as defaultEstimate } from '@tokenwise/core'
+import { estimateTokens as defaultEstimate, vitestRecallWindow } from '@tokenwise/core'
 import type { TokenEstimator } from '@tokenwise/core'
 import type { ArtifactPort, EconomyRecord, ShadowCheckpointRecord, ShadowReference } from '@tokenwise/protocol'
 
@@ -562,6 +562,7 @@ function readReference(reference: ShadowReference, args: RecallArguments, option
     if (start > 0 && size + bytes(lines[start - 1]!) + extra + 1 <= windowBytes) { start--; size += bytes(lines[start]!) + extra + 1; grew = true }
     if (end < lines.length && size + bytes(lines[end]!) + extra + 1 <= windowBytes) { size += bytes(lines[end]!) + extra + 1; end++; grew = true }
   }
+  if (exact >= 0) [start, end] = vitestRecallWindow(lines, query, hit, start, end)
   if (line === undefined) return { ok: true, text: lines.slice(start, end).join('\n'), complete: false, lines: [start + 1, end], totalLines: lines.length }
   // Asked by line: number the lines, so the one asked for need not be counted out.
   const numberedText = lines.slice(start, end).map((item, i) => `${start + i + 1 === line ? '>' : ' '}${String(start + i + 1).padStart(6)}\t${item}`).join('\n')
