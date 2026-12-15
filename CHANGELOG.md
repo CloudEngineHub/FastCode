@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Looking up a Vitest test by name in a long log now trims the recall
+  window after the last complete matching failure. If a later match is
+  incomplete, TokenWise keeps the original window. In the
+  [Vitest fixture](packages/core/test/fixtures/js/vitest-fail-many.txt),
+  querying `item larger than all items in array` returns 221 lines instead
+  of 294, with the same six matching failures.
+
 ## 2.0.0 (2026-12-14)
 
 First open-source release line: compact tool output on nine hosts and any shell,
