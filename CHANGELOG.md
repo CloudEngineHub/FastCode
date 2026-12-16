@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- pi and OpenCode now treat a read with no `offset` and a read with
+  `offset: 1` as the same range when collapsing an unchanged repeat into a
+  note. The note replaces a read only when it saves at least
+  `economy.minimumSavedTokens`, so a long path can no longer make the note
+  cost more than the text. On OpenCode, repeats are matched within one
+  session only. In 24 scripted replays of repeated reads, estimated input
+  tokens fell from 135,846 to 109,556, with the same reads and answers.
 - Looking up a Vitest test by name in a long log now trims the recall
   window after the last complete matching failure. If a later match is
   incomplete, TokenWise keeps the original window. In the
