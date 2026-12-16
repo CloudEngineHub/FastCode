@@ -108,7 +108,7 @@ export function createTokenWise(options: TokenWiseOpenCodeOptions = {}): (input:
           await shadowTransform?.(input, output)
           try {
             if (!Array.isArray(output?.messages)) return
-            for (const read of collapseRepeatReads(output.messages)) {
+            for (const read of collapseRepeatReads(output.messages, loaded.config.economy.minimumSavedTokens)) {
               if (!read.callId || !fresh(read.sessionId ?? null, read.callId)) continue
               const what = (read.input as { filePath: string }).filePath
               engine.process({ sessionId: read.sessionId ?? null, callId: read.callId, tool: 'read', command: describeToolCall('read', read.input),

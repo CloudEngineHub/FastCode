@@ -8,7 +8,7 @@
  * one leaves the list (a compaction), the later one is sent whole again; the
  * same list always gets the same answer, so the prompt cache stays stable.
  */
-import { repeatReadNote } from '@tokenwise/mechanisms'
+import { repeatReadsInContext } from '@tokenwise/mechanisms'
 
 /** The parts of pi's messages this reads: assistant tool calls and tool results. */
 interface PiMessage {
@@ -40,13 +40,13 @@ export const textOnly = (content: unknown): string | undefined => {
  * is undefined when nothing changed. A read right after a note is sent whole
  * (the note promises the text again to a model that asks again).
  */
-export function collapseRepeatReads<T>(messages: readonly T[]): { messages?: T[]; reads: SentRead[] } {
+export function collapseRepeatReads<T>(messages: readonly T[], minimumSavedTokens?: number): { messages?: T[]; reads: SentRead[] } {
   const args = new Map<string, unknown>()
   for (const message of messages as readonly PiMessage[]) {
     if (message?.role !== 'assistant' || !Array.isArray(message.content)) continue
     for (const block of message.content) if (block?.type === 'toolCall' && block.name === 'read' && typeof block.id === 'string') args.set(block.id, block.arguments)
   }
-  const seen = new Map<string, { output: string; noted: boolean }>()
+  const repeat = repeatReadsInContext(minimumSavedTokens)
   const reads: SentRead[] = []
   let out: T[] | undefined
   messages.forEach((item, index) => {
@@ -55,19 +55,11 @@ export function collapseRepeatReads<T>(messages: readonly T[]): { messages?: T[]
     const input = args.get(message.toolCallId) as { path?: unknown; offset?: unknown; limit?: unknown } | undefined
     const output = textOnly(message.content)
     if (typeof input?.path !== 'string' || output === undefined) return
-    const key = JSON.stringify([input.path, input.offset ?? null, input.limit ?? null])
-    const read = { callId: message.toolCallId, input, output }
-    const last = seen.get(key)
-    const note = repeatReadNote(input.path)
-    if (last?.output !== output || last.noted || note.length >= output.length) {
-      seen.set(key, { output, noted: false })
-      reads.push({ ...read, collapsed: false })
-      return
-    }
-    last.noted = true
+    const note = repeat(input.path, input, output)
+    reads.push({ callId: message.toolCallId, input, output, collapsed: note !== undefined })
+    if (note === undefined) return
     out ??= [...messages]
     out[index] = { ...item, content: [{ type: 'text', text: note }] } as T
-    reads.push({ ...read, collapsed: true })
   })
   return { ...out ? { messages: out } : {}, reads }
 }

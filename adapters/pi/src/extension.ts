@@ -360,7 +360,7 @@ export function createTokenWiseExtension(options: TokenWisePiOptions = {}) {
       try {
         const session = current(ctx)
         if (!session.engine || session.negotiated.find(item => item.mechanism === 'economy')?.mode !== 'apply') return undefined
-        const { messages, reads } = collapseRepeatReads(event.messages)
+        const { messages, reads } = collapseRepeatReads(event.messages, session.loaded.config.economy.minimumSavedTokens)
         for (const read of reads) {
           if (!fresh(session.sessionId ?? null, read.callId)) continue
           const what = (read.input as { path: string }).path

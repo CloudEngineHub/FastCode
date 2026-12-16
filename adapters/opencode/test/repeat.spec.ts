@@ -18,6 +18,15 @@ const read = (output = body(), extra: Record<string, unknown> = {}): OpenCodeMes
 const outputs = (messages: readonly OpenCodeMessage[]) => messages.map(message => (message.parts[0]!.state!.output as string).slice(0, 12))
 
 describe('OpenCode: a read repeated in what is about to be sent', () => {
+  it('equates omitted and explicit first lines only in the same session and above the savings threshold', () => {
+    const first = () => read(body(), { input: { filePath: '/w/a.ts', offset: 1 } })
+    const other = { ...read(), info: { sessionID: 'ses_2' } }
+    expect(collapseRepeatReads([first(), read()]).map(r => r.collapsed)).toEqual([false, true])
+    expect(collapseRepeatReads([read(), other]).map(r => r.collapsed)).toEqual([false, false])
+    expect(collapseRepeatReads([{ ...read(), info: {} }, { ...read(), info: {} }]).map(r => r.collapsed)).toEqual([false, false])
+    expect(collapseRepeatReads([read(), read()], 1000).map(r => r.collapsed)).toEqual([false, false])
+  })
+
   it('goes as a note while the earlier read is in the list, alternating with the text, and never edits what OpenCode keeps', () => {
     const kept = [read(), read(), read(), read()]
     const sent = [...kept]

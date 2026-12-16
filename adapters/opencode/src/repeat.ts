@@ -9,7 +9,7 @@
  * compaction, pruning), the later one is sent whole again. The decision is
  * the same for the same list, so the prompt cache stays stable.
  */
-import { repeatReadNote } from '@tokenwise/mechanisms'
+import { repeatReadsInContext } from '@tokenwise/mechanisms'
 import type { OpenCodeMessage, OpenCodePart } from './shadow.ts'
 
 /** A whole read in this request: its call, arguments and text, and whether it was sent as the note. */
@@ -19,11 +19,6 @@ export interface SentRead {
   readonly input: unknown
   readonly output: string
   readonly collapsed: boolean
-}
-
-const readKey = (input: unknown) => {
-  const args = input as { filePath?: unknown; offset?: unknown; limit?: unknown } | null | undefined
-  return typeof args?.filePath === 'string' ? JSON.stringify([args.filePath, args.offset ?? null, args.limit ?? null]) : undefined
 }
 
 /** A completed read whose output the model is sent whole: not pruned, not an error, text only. */
@@ -36,10 +31,8 @@ const wholeRead = (part: OpenCodePart): part is OpenCodePart & { state: { output
  * Message and part objects are replaced, never edited, so nothing OpenCode
  * keeps changes. Returns every whole read, collapsed or not.
  */
-export function collapseRepeatReads(messages: OpenCodeMessage[]): SentRead[] {
-  // Per file and range: the text last sent whole, and whether the read after it became a note. A read right after
-  // a note is sent whole (the note promises the text again to a model that asks again).
-  const seen = new Map<string, { output: string; noted: boolean }>()
+export function collapseRepeatReads(messages: OpenCodeMessage[], minimumSavedTokens?: number): SentRead[] {
+  const repeat = repeatReadsInContext(minimumSavedTokens)
   const sent: SentRead[] = []
   for (let m = 0; m < messages.length; m++) {
     const message = messages[m]!
@@ -47,21 +40,15 @@ export function collapseRepeatReads(messages: OpenCodeMessage[]): SentRead[] {
     for (let p = 0; p < message.parts.length; p++) {
       const part = message.parts[p]!
       if (!wholeRead(part)) continue
-      const key = readKey(part.state.input)
-      if (key === undefined) continue
+      const input = part.state.input as { filePath?: unknown; offset?: unknown; limit?: unknown } | undefined
+      if (typeof input?.filePath !== 'string') continue
       const output = part.state.output
-      const read = { sessionId: message.info.sessionID, callId: part.callID ?? '', input: part.state.input, output }
-      const last = seen.get(key)
-      const note = repeatReadNote((part.state.input as { filePath: string }).filePath)
-      if (last?.output !== output || last.noted || note.length >= output.length) {
-        seen.set(key, { output, noted: false })
-        sent.push({ ...read, collapsed: false })
-        continue
-      }
-      last.noted = true
+      const sessionId = message.info.sessionID
+      const note = sessionId ? repeat(input.filePath, input, output, sessionId) : undefined
+      sent.push({ sessionId, callId: part.callID ?? '', input, output, collapsed: note !== undefined })
+      if (note === undefined) continue
       parts ??= [...message.parts]
       parts[p] = { ...part, state: { ...part.state, output: note } }
-      sent.push({ ...read, collapsed: true })
     }
     if (parts) messages[m] = { ...message, parts }
   }

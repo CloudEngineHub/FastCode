@@ -11,9 +11,9 @@
  */
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { sha256 } from '@tokenwise/core'
+import { estimateTokens, sha256 } from '@tokenwise/core'
 import type { FilterCandidate } from '@tokenwise/core'
-import { ensurePrivateDir, pathSegment } from '@tokenwise/store'
+import { DEFAULT_CONFIG, ensurePrivateDir, pathSegment } from '@tokenwise/store'
 import type { JournalRecord } from '@tokenwise/protocol'
 import type { EconomyEngine } from './economy.ts'
 
@@ -66,6 +66,27 @@ export function rememberRead(dir: string, host: string, sessionId: string, key: 
 /** What the model reads instead of a repeat. */
 export function repeatReadNote(what: string): string {
   return `[TokenWise: ${what} is unchanged since you read it earlier in this conversation (same range, same text); that result is still above. Read it again if you need the text repeated.]`
+}
+
+/** pi and OpenCode both count lines from 1. Track only whole reads still in
+ * this outgoing request, and apply the savings threshold before replacing one. */
+export function repeatReadsInContext(minimumSavedTokens = DEFAULT_CONFIG.economy.minimumSavedTokens) {
+  const seen = new Map<string, string>()
+  return (path: string, range: { offset?: unknown; limit?: unknown }, output: string, sessionId?: string): string | undefined => {
+    const key = JSON.stringify([sessionId, path, range.offset ?? 1, range.limit ?? null])
+    if (seen.get(key) === output) {
+      const note = repeatReadNote(path)
+      // These hosts replay the list every turn. Even the cheapest runs in
+      // estimateTokens cost one token per eight characters, so only scan short reads.
+      const required = estimateTokens(note) + minimumSavedTokens
+      if (Buffer.byteLength(note) < Buffer.byteLength(output) && (output.length >= required * 8 || estimateTokens(output) >= required)) {
+        seen.delete(key) // A read right after a note gets the full text again.
+        return note
+      }
+    }
+    seen.set(key, output)
+    return undefined
+  }
 }
 
 /**

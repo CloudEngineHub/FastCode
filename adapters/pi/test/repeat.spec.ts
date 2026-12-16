@@ -21,6 +21,18 @@ const results = (messages: readonly unknown[]) => (messages as { role: string; c
   .filter(message => message.role === 'toolResult').map(message => message.content[0]!.text.slice(0, 12))
 
 describe('pi: a read repeated in the list about to be sent', () => {
+  it('treats the default offset as line 1, without hiding edits or a requested reread', () => {
+    const first = { path: 'src/a.ts', offset: 1 }
+    const changed = `${text}\n// changed`
+    const list = [...read(), ...read(text, first), ...read(), ...read(changed, first), ...read(changed, { ...first, limit: 60 })]
+    expect(collapseRepeatReads(list).reads.map(r => r.collapsed)).toEqual([false, true, false, false, false])
+  })
+
+  it('keeps a repeat when a long path would make the note cost more tokens', () => {
+    const file = () => read('a'.repeat(450), { path: '工具'.repeat(40) + '.ts' })
+    expect(collapseRepeatReads([...file(), ...file()]).messages).toBeUndefined()
+  })
+
   it('goes as a note while the earlier read is in the list, alternating, and never edits pi\'s own messages', () => {
     const list = [{ role: 'system', content: 'You are pi.' }, ...read(), ...read(), ...read(), ...read(text, { path: 'src/a.ts', offset: 5 })]
     const { messages, reads } = collapseRepeatReads(list)
