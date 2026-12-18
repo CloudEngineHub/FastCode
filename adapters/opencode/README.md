@@ -1,6 +1,22 @@
 # TokenWise for OpenCode
 
-An OpenCode plugin. Its `tool.execute.after` hook receives each `bash`
+## OpenCode 2
+
+Verified with OpenCode 2.6.3. The plugin registers `ctx.tool.hook("execute.after")`
+for direct `shell`, `glob` and `grep` calls. It saves the original text before
+shortening the model-facing text. The structured output, metadata and separate
+exit-code message stay intact. Code mode, interrupted or truncated results,
+attachments and unrecognized layouts pass through unchanged. Shell commands
+appear as `bash` in the TokenWise journal, as on V1.
+
+This covers output filtering only. Repeat reads, Lean prompts, compaction
+checkpoints, `tokenwise_recall` and toasts below are V1 features. Use
+`tokenwise show <sha256>` to read a stored original on either version.
+
+## OpenCode 1
+
+The same bundle uses OpenCode's V1 `server` entrypoint (supported since
+1.18.29). Verified filtering with 1.19.4 and 1.19.6. Its `tool.execute.after` hook receives each `bash`
 result before OpenCode stores it and the model reads it; when a TokenWise
 filter recognizes the output (test runners, compilers, `git status/diff`,
 `grep`/`rg`, `find`, `ls`, build tools, …) the result is replaced by a
@@ -20,8 +36,6 @@ Verified against OpenCode 1.19.4 in real `opencode run` sessions:
 - OpenCode merges stdout and stderr. Output OpenCode already cut to its tail
   (its full text goes to a file), and results of a timeout or an abort, pass
   through unchanged.
-- OpenCode starts every function a plugin module exports, so the bundle
-  exports only `TokenWise`.
 
 OpenCode's own `glob` and `grep` results are laid out too, losslessly: their
 common directory once, then paths grouped by directory (`glob`) or each
@@ -29,7 +43,7 @@ file's rows as `  N: text` without OpenCode's blank lines (`grep`), every path
 and row kept, in OpenCode's order. Notices such as `(Results are truncated…)`
 stay.
 
-## Every tool, and a file read again
+### Every tool, and a file read again
 
 Every other tool's text is journaled as it is. For every request,
 `experimental.chat.messages.transform` looks at the list OpenCode is about to
@@ -40,12 +54,12 @@ whole, so after a compaction drops the earlier read the later one is sent
 whole again. Verified on OpenCode 1.19.4: a 122-line file read twice was sent
 once (2,926 → 79 tokens for the repeat).
 
-## At the end of an answer
+### At the end of an answer
 
 When an answer ends and the conversation saved more than when it was last
 said, a toast titled TokenWise shows a small card: a jar with as many coins as the share it saved, *saved 2,973 tokens in this conversation*, and a bar for *90% off*. The share is of the outputs TokenWise shortened only, not of the output it left alone; it is in English whatever your locale.
 
-## Compaction (full)
+### Compaction (full)
 
 Through OpenCode's compaction hooks (all `experimental.*`; verified on
 1.19.4): `session.compacting` adds a paragraph to the summarizer's prompt,
@@ -56,7 +70,7 @@ and replays. The plugin also registers the `tokenwise_recall` tool. Every
 hook catches everything: an uncaught error would abort OpenCode's
 compaction.
 
-## The tokenwise skill and the startup notice
+### The tokenwise skill and the startup notice
 
 `tokenwise setup opencode` also copies the tokenwise skill into
 `~/.config/opencode/skills`. Ask for it with `@tokenwise`: it shows what

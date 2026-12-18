@@ -1,9 +1,10 @@
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FileArtifactStore } from '@tokenwise/store'
-import * as entry from '../src/index.ts'
+import entry, { TokenWise } from '../src/index.ts'
+import { afterV2, type ToolEvent } from '../src/v2.ts'
 import { bashShellResult } from '../src/bash.ts'
 import type { BashOutput } from '../src/bash.ts'
 import { createTokenWise } from '../src/plugin.ts'
@@ -42,10 +43,74 @@ async function plugin(env: NodeJS.ProcessEnv = {}) {
 const records = (home: string) => readdirSync(join(home, 'journal', 'opencode'))
   .flatMap(file => readFileSync(join(home, 'journal', 'opencode', file), 'utf8').trim().split('\n').map(line => JSON.parse(line)))
 
+const shellEvent = () => ({
+  tool: 'shell', id: 'c2', sessionID: 's2', input: { command: 'pytest -v' }, status: 'completed', codemode: false,
+  result: {
+    metadata: { status: 'completed', exit: 1, truncated: false },
+    output: { output: pytest, exitCode: 1, truncated: false },
+    content: [{ type: 'text', text: pytest }, { type: 'text', text: 'Exit code: 1' }],
+  },
+})
+
 describe('TokenWise for OpenCode', () => {
-  it('exports the plugin and nothing else, since OpenCode starts every exported function', () => {
-    expect(Object.keys(entry)).toEqual(['TokenWise'])
-    expect(typeof entry.TokenWise).toBe('function')
+  it('exposes the V1 server and registers V2 Economy once, keeping structured output and the exit footer intact', async () => {
+    expect(entry.server).toBe(TokenWise)
+    const home = temp()
+    const setup = async () => {
+      const hook = vi.fn(async (_name: string, _callback: (event: ToolEvent) => Promise<void>) => {})
+      await entry.setup({ location: { directory: temp() }, tool: { hook } })
+      return hook.mock.calls
+    }
+    vi.stubEnv('TOKENWISE_HOME', home)
+    try {
+      const calls = await setup()
+      expect(calls.map(([name]) => name)).toEqual(['execute.after'])
+      const after = calls[0]![1]
+      const event = shellEvent()
+      const { output, metadata } = event.result
+      await after(event)
+      const [body, footer] = event.result.content
+      expect(body!.text.length).toBeLessThan(pytest.length / 4)
+      expect(body!.text).toContain("E       AssertionError: assert '1.10.0' > '1.9.0'")
+      expect(footer!.text).toBe('Exit code: 1')
+      expect(event.result.output).toBe(output)
+      expect(event.result.metadata).toBe(metadata)
+      const [row] = records(home)
+      expect(row).toMatchObject({ sessionId: 's2', callId: 'c2', exitCode: 1, filter: 'pytest' })
+      expect(new FileArtifactStore(home).read(row.raw.sha256)).toBe(pytest)
+      vi.stubEnv('TOKENWISE_OUTPUT', 'off')
+      expect(await setup()).toEqual([])
+    } finally { vi.unstubAllEnvs() }
+  })
+
+  it('projects only the rendered text of complete V2 glob and grep results', async () => {
+    const { hooks } = await plugin()
+    const after = afterV2(hooks['tool.execute.after']!)
+    const paths = Array.from({ length: 60 }, (_, i) => `/long/common/directory/module${i}.ts`)
+    const grep = 'Found 60 matches\n' + paths.map(path => `${path}:\n  Line 1: export const x = 1\n`).join('\n\n')
+    for (const [tool, text] of [['grep', grep], ['glob', paths.join('\n')]] as const) {
+      const result = { output: paths, metadata: { truncated: false }, content: [{ type: 'text', text }] }
+      await after({ ...shellEvent(), tool, id: tool, input: { pattern: '*' }, result })
+      expect(result.output).toBe(paths)
+      expect(result.content[0]!.text.length).toBeLessThan(text.length)
+      expect(result.content[0]!.text.match(/module\d+\.ts/g)).toEqual(paths.map(path => path.split('/').pop()))
+    }
+  })
+
+  it('passes through V2 errors, code mode, truncation, unknown parts and mismatched or interrupted shell output', async () => {
+    const after = vi.fn(async () => {})
+    const event = shellEvent(), { result } = event
+    for (const change of [
+      { status: 'error' }, { codemode: true }, { sessionID: '' }, { tool: 'read' },
+      { result: { ...result, metadata: { ...result.metadata, truncated: true } } },
+      { result: { ...result, metadata: { ...result.metadata, status: 'timeout' } } },
+      { result: { ...result, output: { ...result.output, exitCode: 0 } } },
+      { result: { ...result, output: { ...result.output, output: 'other' } } },
+      { result: { ...result, content: [result.content[0]!, { type: 'image' }] } },
+    ]) await afterV2(after)({ ...event, ...change })
+    expect(after).not.toHaveBeenCalled()
+    await afterV2(async () => { throw new Error('hook failed') })(event)
+    expect(event).toEqual(shellEvent())
   })
 
   it('replaces a recognized bash result in place, failed commands included, and keeps the original', async () => {
