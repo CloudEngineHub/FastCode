@@ -1,7 +1,9 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { FileArtifactStore, FileJournal } from '@tokenwise/store'
+import type { RequestContext } from '../src/v2.ts'
 import { createTokenWise } from '../src/plugin.ts'
 import { collapseRepeatReads } from '../src/repeat.ts'
 import type { OpenCodeMessage } from '../src/shadow.ts'
@@ -64,5 +66,67 @@ describe('OpenCode: a read repeated in what is about to be sent', () => {
     const records = readdirSync(join(home, 'journal', 'opencode')).flatMap(file => readFileSync(join(home, 'journal', 'opencode', file), 'utf8').trim().split('\n').map(line => JSON.parse(line)))
     expect(records.map(record => [record.tool, record.outcome, record.filter ?? record.reason])).toEqual([
       ['read', 'passed', 'no-filter-match'], ['read', 'projected', 'repeat-read'], ['webfetch', 'passed', 'no-filter-match']])
+  })
+})
+
+describe('OpenCode 2: read results in the model request', () => {
+  const text = 'Read file a.ts, lines 1-60\n' + Array.from({ length: 60 }, (_, i) => `${i + 1}: export const v${i} = ${i}`).join('\n')
+  function pair(id: string, value = text, range = {}, type = 'text'): RequestContext['messages'] {
+    const tool = { id, name: 'read', providerExecuted: false }
+    return [
+      { role: 'assistant', content: [{ ...tool, type: 'tool-call', input: { path: 'a.ts', ...range } }] },
+      { role: 'tool', content: [{ ...tool, type: 'tool-result', result: { type, value } }] },
+    ]
+  }
+  async function setup(home: string, mode = 'apply') {
+    let transform: ((event: RequestContext) => void) | undefined
+    await createTokenWise({ env: { TOKENWISE_HOME: home, TOKENWISE_OUTPUT: mode } })({
+      directory: temp(), v2Session: { async hook(name, callback) { expect(name).toBe('context'); transform = callback } },
+    })
+    return transform
+  }
+  const values = ({ messages }: RequestContext) => messages.filter(m => m.role === 'tool').map(m => m.content[0]!.result!.value)
+
+  it('shortens only the outgoing copy, preserves the next reread, and saves a repeat once across restarts', async () => {
+    const home = temp()
+    const messages = [...pair('a'), ...pair('b', text, { offset: 1 }), ...pair('c')]
+    for (const transform of [await setup(home), await setup(home)]) {
+      const event = { sessionID: 's', messages }
+      transform!(event)
+      expect(values(event)).toEqual([text, expect.stringContaining('[TokenWise: a.ts'), text])
+      expect(values({ sessionID: 's', messages })).toEqual([text, text, text])
+      const pruned = { sessionID: 's', messages: messages.slice(2, 4) }
+      transform!(pruned)
+      expect(values(pruned)).toEqual([text])
+    }
+    const rows = new FileJournal(home).read({ host: 'opencode', sessionId: 's' })
+    expect(rows).toMatchObject([{ callId: 'b', outcome: 'projected', filter: 'repeat-read' }])
+    const row = rows[0]!
+    if (row.type !== 'economy/decision' || row.outcome !== 'projected' || !row.raw?.stored) throw Error('Missing original')
+    expect(new FileArtifactStore(home).read(row.raw.sha256)).toBe(text)
+  })
+
+  it('requires a matching call, range and successful text in the same request', async () => {
+    const transform = (await setup(temp()))!
+    transform({ sessionID: 'other', messages: pair('a') })
+    for (const messages of [
+      pair('b'), [...pair('a'), ...pair('b', text + '!')], [...pair('a'), ...pair('b', text, { limit: 60 })],
+      [...pair('a'), ...pair('b').slice(1)], [...pair('a', text, {}, 'error'), ...pair('b')],
+      [...pair('a'), ...pair('b', text, {}, 'content')], [...pair('a', 'tiny'), ...pair('b', 'tiny')],
+    ]) {
+      const event = { sessionID: 's', messages }
+      transform(event)
+      expect(event.messages).toBe(messages)
+    }
+  })
+
+  it('leaves both reads whole on a failed save and skips registration outside apply mode', async () => {
+    const home = temp()
+    const transform = (await setup(home))!
+    writeFileSync(join(home, 'artifacts'), 'not a directory')
+    const event = { sessionID: 's', messages: [...pair('a'), ...pair('b')] }
+    transform(event)
+    expect(values(event)).toEqual([text, text])
+    for (const mode of ['off', 'observe']) expect(await setup(temp(), mode)).toBeUndefined()
   })
 })

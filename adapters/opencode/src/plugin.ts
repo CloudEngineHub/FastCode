@@ -19,6 +19,7 @@ import type { BashOutput } from './bash.ts'
 import { NATIVE_TOOLS, nativeResult } from './native.ts'
 import { readNotice, showNotice } from './notice.ts'
 import { collapseRepeatReads } from './repeat.ts'
+import { contextV2, type Context } from './v2.ts'
 import type { ToastClient } from './notice.ts'
 import { createShadowHooks } from './shadow.ts'
 import type { OpenCodeClient, ShadowHooks } from './shadow.ts'
@@ -26,7 +27,7 @@ import type { OpenCodeClient, ShadowHooks } from './shadow.ts'
 export const HOST = 'opencode'
 
 /** The part of OpenCode's plugin context TokenWise reads. */
-export interface PluginInput { readonly directory?: string; readonly client?: OpenCodeClient & ToastClient }
+export interface PluginInput { readonly directory?: string; readonly client?: OpenCodeClient & ToastClient; readonly v2Session?: Context['session'] }
 export interface ToolAfterInput { readonly tool: string; readonly sessionID?: string; readonly callID?: string; readonly args?: unknown }
 export interface Hooks extends Partial<ShadowHooks> {
   'tool.execute.after'?: (input: ToolAfterInput, output: BashOutput) => Promise<void>
@@ -44,7 +45,7 @@ export interface TokenWiseOpenCodeOptions {
 
 /** The plugin: one instance per project directory OpenCode serves. */
 export function createTokenWise(options: TokenWiseOpenCodeOptions = {}): (input: PluginInput) => Promise<Hooks> {
-  return async ({ directory, client }) => {
+  return async ({ directory, client, v2Session }) => {
     const env = options.env ?? process.env
     const configDir = resolveDataDir(env)
     const loaded = loadConfig({ dataDir: configDir, cwd: directory ?? process.cwd(), env })
@@ -102,8 +103,14 @@ export function createTokenWise(options: TokenWiseOpenCodeOptions = {}): (input:
       // Reads, decided anew for every request on the copy OpenCode is about to send (./repeat.ts): a repeat of a read
       // still in that copy goes as a note. Each read is journaled once, the first time it is sent (in this process or before).
       if (economy.mode === 'apply') {
+        const readSession = (sessionId: string) => readJournals(dirs, { host: HOST, sessionId })
+        if (v2Session) {
+          try {
+            await v2Session.hook('context', contextV2(engine, loaded.config.economy.minimumSavedTokens, readSession))
+          } catch (error) { options.onError?.(error) } // Keep tool output filtering if this hook is unavailable.
+        }
         const shadowTransform = hooks['experimental.chat.messages.transform']
-        const fresh = readOnce(sessionId => readJournals(dirs, { host: HOST, sessionId }))
+        const fresh = readOnce(readSession)
         hooks['experimental.chat.messages.transform'] = async (input, output) => {
           await shadowTransform?.(input, output)
           try {

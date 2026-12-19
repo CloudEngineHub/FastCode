@@ -9,8 +9,14 @@ exit-code message stay intact. Code mode, interrupted or truncated results,
 attachments and unrecognized layouts pass through unchanged. Shell commands
 appear as `bash` in the TokenWise journal, as on V1.
 
-This covers output filtering only. Repeat reads, Lean prompts, compaction
-checkpoints, `tokenwise_recall` and toasts below are V1 features. Use
+On OpenCode 2.6.4, the session context hook also shortens repeated text
+reads. A note replaces a read only when the same path, line range and text
+are still visible in that request. The next read goes through in full.
+OpenCode keeps the original messages. Only shortened reads are journaled
+on V2, once per call even when the session resumes.
+
+Lean prompts, compaction checkpoints, `tokenwise_recall` and toasts below
+are V1 features. Use
 `tokenwise show <sha256>` to read a stored original on either version.
 
 ## OpenCode 1

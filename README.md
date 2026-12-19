@@ -20,13 +20,14 @@
 
 ## 📰 News
 
+- **2026-12-19** 📄 **OpenCode 2** — TokenWise shortens shell and search output. When a file is read twice, an unchanged range still in context can go as a one-line note.
 - **2026-12-17** 📄 **Fewer repeated file reads on pi and OpenCode** — A reread from line 1 now counts as a repeat whether or not the agent passes `offset: 1`, so an unchanged file still in context goes as a one-line note instead of the whole text. Changed files come back in full.
 - **2026-12-15** 🔎 **Shorter Vitest recalls** — Looking up a failed test by name now returns less unrelated output. In [one example](CHANGELOG.md#unreleased), 294 lines became 221 with all six matching failures intact.
-- **2026-12-14** ✂️ **Lean: agents write less code** — Rules for the least code that does the whole job, plus a map of what your codebase already has, so agents reuse instead of rebuild. On all nine agents.
 
 <details>
 <summary>Earlier news</summary>
 
+- **2026-12-14** ✂️ **Lean: agents write less code** — Rules for the least code that does the whole job, plus a map of what your codebase already has, so agents reuse instead of rebuild. On all nine agents.
 - **2026-12-02** 🎯 **Savings counted the way models count** — CJK text, emoji and table borders count as tokenizers count them, so the card, the jar and `tokenwise report` match your bill more closely.
 - **2026-11-30** 🔁 **Copilot CLI recall, and Vitest support** — Copilot pulls up the full original of any trimmed output; Vitest runs use about 30% fewer tokens, with every failure kept.
 - **2026-11-24** 🧩 **Compound commands, step by step** — Each step of `a && b; c` is trimmed with its own filter, and the card shows "X% off" for the outputs TokenWise trimmed.
@@ -200,7 +201,8 @@ tokenwise run -c 'cargo test'
 |---|---|---|
 | pi 1.1+ | in-process; TokenWise writes the compacted context | `/tokenwise` panel |
 | DeepSeek Harness 0.2.x | in-process; TokenWise writes the compacted context | Plugins page, **Learn now** |
-| OpenCode 1.19+ | in-process; TokenWise writes the compacted context | `tokenwise learn` |
+| OpenCode 1.19.x | in-process; TokenWise writes the compacted context | `tokenwise learn` |
+| OpenCode 2.6.4 | Output filtering and repeat reads only, no compaction checkpoints | — |
 | Hermes Agent 0.22+ | Python plugin and context engine | `tokenwise learn` |
 | Claude Code 2.1+ | hooks; the catalog follows Claude's own summary | `/tokenwise:learn` |
 | Codex 0.162+ | hooks; the catalog follows Codex's own summary | `$tokenwise learn` |

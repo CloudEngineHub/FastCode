@@ -9,7 +9,7 @@ export default {
   id: 'tokenwise',
   server: TokenWise,
   async setup(ctx: Context) {
-    const hooks = await TokenWise({ directory: ctx.location.directory })
+    const hooks = await TokenWise({ directory: ctx.location.directory, v2Session: ctx.session })
     const after = hooks['tool.execute.after']
     if (after) await ctx.tool.hook('execute.after', afterV2(after))
   },

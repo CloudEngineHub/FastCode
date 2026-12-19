@@ -1,3 +1,6 @@
+import { sha256 } from '@tokenwise/core'
+import { describeToolCall, repeatReadCandidate, repeatReadsInContext, type EconomyEngine } from '@tokenwise/mechanisms'
+import type { JournalRecord } from '@tokenwise/protocol'
 import { NATIVE_TOOLS } from './native.ts'
 import type { Hooks } from './plugin.ts'
 
@@ -20,6 +23,7 @@ export interface ToolEvent {
 }
 export interface Context {
   location: { directory: string }
+  session?: { hook(name: 'context', callback: (event: RequestContext) => void): Promise<unknown> }
   tool: { hook(name: 'execute.after', callback: (event: ToolEvent) => Promise<void>): Promise<unknown> }
 }
 
@@ -44,5 +48,78 @@ export function afterV2(after: NonNullable<Hooks['tool.execute.after']>) {
       await after({ tool: tool === 'shell' ? 'bash' : tool, sessionID, callID: id, args: event.input }, view)
       if (view.output !== body.text) result.content = [{ ...body, text: view.output }, ...content.slice(1)]
     } catch { /* An unfamiliar result or plugin error must leave the tool usable. */ }
+  }
+}
+
+interface ReadInput { path: string; offset?: number; limit?: number }
+interface MessagePart {
+  type: string
+  name?: string
+  id?: string
+  providerExecuted?: boolean
+  input?: ReadInput
+  result?: { type: string; value: unknown }
+}
+export interface RequestContext {
+  sessionID: string
+  messages: { role: string; content: MessagePart[] }[]
+}
+
+/** V2 separates calls and results. Pair them by ID only within this outgoing
+ * request. The journal prevents double counting on replay, never establishes
+ * that an earlier read is still visible. */
+export function contextV2(engine: EconomyEngine, minimum: number, read: (sessionId: string) => readonly JournalRecord[]) {
+  let session: string | undefined
+  const committed = new Map<string, string>()
+  const save = (sessionId: string, callId: string, args: ReadInput, text: string, note: string) => {
+    if (session !== sessionId) {
+      const rows = read(sessionId)
+      committed.clear()
+      for (const row of rows) {
+        if (row.type === 'economy/decision' && row.outcome === 'projected' && row.filter === 'repeat-read' && row.callId && row.raw?.stored) {
+          committed.set(row.callId, row.raw.sha256)
+        }
+      }
+      session = sessionId
+    }
+    if (committed.has(callId)) return committed.get(callId) === sha256(text)
+    const saved = engine.process({ sessionId, callId, tool: 'read', command: describeToolCall('read', args),
+      native: { rendered: text, projection: repeatReadCandidate(text, args.path) } })
+    if (saved.text !== note) return false
+    committed.set(callId, sha256(text))
+    return true
+  }
+
+  return (event: RequestContext) => {
+    try {
+      const { sessionID, messages } = event
+      if (typeof sessionID !== 'string' || !sessionID || !Array.isArray(messages)) return
+      const repeat = repeatReadsInContext(minimum)
+      const calls = new Map<string, ReadInput>()
+      let copy: RequestContext['messages'] | undefined
+      for (const [i, message] of messages.entries()) {
+        if (!Array.isArray(message.content)) continue
+        for (const [j, part] of message.content.entries()) {
+          const { id, input, result } = part
+          if (typeof id !== 'string' || !id || part.name !== 'read' || part.providerExecuted !== false) continue
+          if (message.role === 'assistant' && part.type === 'tool-call') {
+            calls.delete(id)
+            if (typeof input?.path === 'string' && input.path) calls.set(id, input)
+            continue
+          }
+          if (message.role !== 'tool' || part.type !== 'tool-result') continue
+          const args = calls.get(id)
+          calls.delete(id)
+          if (!args || result?.type !== 'text' || typeof result.value !== 'string') continue
+          const text = result.value
+          const note = repeat(args.path, args, text, sessionID)
+          if (!note || !save(sessionID, id, args, text, note)) continue
+          copy ??= [...messages]
+          if (copy[i] === message) copy[i] = { ...message, content: [...message.content] }
+          copy[i]!.content[j] = { ...part, result: { ...result, value: note } }
+        }
+      }
+      if (copy) event.messages = copy
+    } catch { /* An unknown message shape leaves the outgoing request whole. */ }
   }
 }
