@@ -56,7 +56,7 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.3.0-0",
+    "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.3.0-0 || 0.3.0-rc.2 || 0.3.0-rc.3",
     "@deepseek-ai/schemastery": "*"
   },
   "peerDependenciesMeta": {

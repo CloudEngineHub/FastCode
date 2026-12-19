@@ -24,11 +24,12 @@ for people who build their own adapters; the plugins do not depend on them.
    ```sh
    pnpm install --frozen-lockfile
    pnpm check
-   pnpm e2e                      # pi 1.1/1.2, DeepSeek Harness 0.2.0-rc.2/0.2.1-alpha.2, Web UI, pi TUI
+   pnpm e2e                      # Local defaults, including DSH 0.2
    ```
 
-   Update `TOKENWISE_E2E_DSH` / `TOKENWISE_E2E_PI` defaults in
-   `e2e/lib/hosts.mjs` when a new host release should be supported, and widen
+   See [the E2E guide](../e2e/README.md) for the additional DSH 0.3 run on Node.js 24.
+   Keep the defaults in `e2e/lib/hosts.mjs` compatible with the Node.js version
+   in `.github/workflows/e2e.yml`. Widen
    the `@deepseek-ai/dsh-tools` peer range in `adapters/dsh/package.json` only
    after the suite passes on it (DeepSeek Harness refuses to install a plugin
    whose `@deepseek-ai/dsh*` peer range excludes the running version).

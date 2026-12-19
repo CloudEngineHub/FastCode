@@ -123,7 +123,7 @@ export const HOST_PROFILES: Readonly<Record<string, HostProfile>> = Object.freez
     ],
   },
   dsh: {
-    id: 'dsh', name: 'DeepSeek Harness (0.2.x)', integration: 'in-process',
+    id: 'dsh', name: 'DeepSeek Harness (0.2.x, 0.3.0-rc.2, 0.3.0-rc.3)', integration: 'in-process',
     // INLINE_LIMIT_CHARS, under its spill policy's 12,500 inline tokens
     inlineChars: 48_000,
     // 0.2 excludes argument rewriting from tools/pre-execute (arguments are logged before it runs).

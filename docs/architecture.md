@@ -208,7 +208,7 @@ them with the answer).
 | Host | Shell output | Compaction | Learning from inside |
 |---|---|---|---|
 | pi 1.1+ | before and after execution, in-process | writes the checkpoint | `/tokenwise` panel |
-| DeepSeek Harness 0.2.x | after execution, in-process | writes the checkpoint | Plugins page |
+| DeepSeek Harness 0.2.x, 0.3.0-rc.2, 0.3.0-rc.3 | after execution, in-process | writes the checkpoint | Plugins page |
 | OpenCode 1.19+ | after execution, in-process | writes the checkpoint | `tokenwise learn` |
 | Hermes Agent 0.22+ | after execution, Python plugin | context engine | `tokenwise learn` |
 | Claude Code 2.1+ | hooks, before and after | catalog after Claude's own summary | `/tokenwise:learn` |

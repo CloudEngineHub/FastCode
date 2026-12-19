@@ -25,11 +25,12 @@ messages are kept word for word in the checkpoint, and results DSH cuts to a
 head and tail keep their complete text. Rules learned from your own sessions
 with `tokenwise evolve` apply here too.
 
-Requires DeepSeek Harness **0.2.x** (tested with 0.2.0-rc.2 and
-0.2.1-alpha.2 — the Web UI and CLI on macOS and Linux, and the Desktop app on
-macOS, both the signed 0.2.0-rc.2 release and a 0.2.1-alpha.2 build; Windows
-is not tested yet) and the Node.js versions DeepSeek Harness
-itself supports (22.19+ or 24+). `dsh plugin` needs pnpm 11 or later.
+Supports DeepSeek Harness **0.2.x**, **0.3.0-rc.2** and **0.3.0-rc.3**.
+Use the Node.js version required by your DSH build (22.19+ or 24+ for 0.2,
+`^24.22.3 || >=26.13.1` for these 0.3 builds). `dsh plugin` needs pnpm 11 or later.
+The CLI and Web UI were tested on macOS and Linux for 0.2.0-rc.2 and
+0.2.1-alpha.2, and on macOS for both 0.3 builds. Desktop testing covers
+0.2.0-rc.2 and 0.2.1-alpha.2 on macOS. Windows is untested.
 
 ## Install
 
@@ -187,7 +188,8 @@ TokenWise 是 DeepSeek Harness（DSH）的插件，在模型读取之前精简�
 `job_output` 读到的是这个任务跑完后的全部输出时，按启动它的命令精简；还在运行、之前
 已经读过一部分、或有输出被丢弃的，原样交付。
 
-需要 DSH **0.2.x**（已在 0.2.0-rc.2 和 0.2.1-alpha.2 上测试：Web 界面和命令行覆盖 macOS 与 Linux，桌面版覆盖 macOS，包括官方签名的 0.2.0-rc.2 安装包和 0.2.1-alpha.2 源码构建；Windows 尚未测试）；`dsh plugin` 需要 pnpm 11 及以上。
+支持 DSH **0.2.x**、**0.3.0-rc.2** 和 **0.3.0-rc.3**。0.2 版使用 Node.js 22.19+ 或 24+，这两个 0.3 候选版要求 `^24.22.3 || >=26.13.1`。`dsh plugin` 需要 pnpm 11 及以上。
+0.2.0-rc.2 和 0.2.1-alpha.2 的命令行与 Web 界面已在 macOS 和 Linux 上测试，桌面版已在 macOS 上测试。两个 0.3 候选版的命令行与 Web 界面已在 macOS 上测试。Windows 尚未测试。
 
 **安装**：侧边栏 **插件** → **添加插件** → 输入 `@tokenwise/dsh` → **安装** →
 **立即启用**；或在终端执行 `dsh plugin --profile web add -w @tokenwise/dsh`。

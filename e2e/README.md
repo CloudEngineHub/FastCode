@@ -36,7 +36,12 @@ How it works:
   directory, `TOKENWISE_HOME` and, for the Web UI, `HOME` and Documents
   directory; nothing touches `~/.dsh`, `~/.pi` or `~/.tokenwise`.
 
-Requirements: Node.js 22, git, network access to the npm registry for the
+Local runs and CI use DSH 0.2 by default on Node.js 22. To test
+0.3.0-rc.2 and 0.3.0-rc.3 separately, use Node.js 24.22.3 or later in
+the 24.x line and run
+`TOKENWISE_E2E_DSH=0.3.0-rc.2,0.3.0-rc.3 pnpm e2e dsh shadow evolve web`.
+
+Requirements: Node.js 22 or 24, git, network access to the npm registry for the
 first run, Google Chrome (for `web`; set `TOKENWISE_E2E_BROWSER_CHANNEL` to use
 another Playwright channel, or `TOKENWISE_E2E_BROWSER_PATH` for a Chromium
 binary), tmux (for `pi-tui`, skipped otherwise) and zstd (to read DSH session

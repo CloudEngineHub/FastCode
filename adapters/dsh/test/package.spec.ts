@@ -31,8 +31,8 @@ describe('DSH bundle package', () => {
     expect(manifest.exports['./client']).toBe('./lib/client.js')
     expect(manifest.main).toBe('./lib/index.js')
   })
-  it('gates on DSH 0.2 through a peer range the harness checks before installing', () => {
-    expect(manifest.peerDependencies['@deepseek-ai/dsh-tools']).toBe('>=0.2.0-0 <0.3.0-0')
+  it('keeps DSH 0.2 support and admits only the tested 0.3 release candidates', () => {
+    expect(manifest.peerDependencies['@deepseek-ai/dsh-tools']).toBe('>=0.2.0-0 <0.3.0-0 || 0.3.0-rc.2 || 0.3.0-rc.3')
     expect(manifest.peerDependencies['@deepseek-ai/schemastery']).toBe('*')
   })
   it('keeps every TokenWise import inside the bundle; only the harness modules stay external', () => {

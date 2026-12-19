@@ -20,7 +20,7 @@
 
 ## 📰 最新动态
 
-- **2026-12-19** 📄 **适配 OpenCode 2** — 精简命令和搜索结果。重读同一段文件时，如果内容没变、原文仍在上下文里，就用一行提示代替重复内容。
+- **2026-12-19** 🔌 **适配 OpenCode 2 和 DeepSeek Harness 新版** — OpenCode 2 现支持精简命令和搜索结果、去重文件读取。DeepSeek Harness 新增支持 0.3.0-rc.2 和 0.3.0-rc.3。
 - **2026-12-17** 📄 **pi 和 OpenCode 少发重复读取** — 从第 1 行重读文件时，不管 agent 有没有写 `offset: 1`，现在都算作重复读取：文件没变、原文仍在上下文里，就只发一行提示，不再重发全文。文件改过则照常返回全文。
 - **2026-12-15** 🔎 **Vitest 召回更精简** — 按测试名查找报错时，TokenWise 会裁掉无关的日志。[示例](../../CHANGELOG.md#unreleased)中，返回内容从 294 行减到 221 行，6 条同名测试的失败记录全部保留。
 
@@ -200,7 +200,7 @@ tokenwise run -c 'cargo test'
 | Agent | 按需读取 | 在 agent 里发起学习 |
 |---|---|---|
 | pi 1.1+ | 进程内；压缩后的上下文由 TokenWise 生成 | `/tokenwise` 面板 |
-| DeepSeek Harness 0.2.x | 进程内；压缩后的上下文由 TokenWise 生成 | 插件页 **Learn now** |
+| DeepSeek Harness 0.2.x、0.3.0-rc.2、0.3.0-rc.3 | 进程内；压缩后的上下文由 TokenWise 生成 | 插件页 **Learn now** |
 | OpenCode 1.19.x | 进程内；压缩后的上下文由 TokenWise 生成 | `tokenwise learn` |
 | OpenCode 2.6.4 | 支持命令和搜索结果精简、重复读取去重，尚不支持压缩检查点 | — |
 | Hermes Agent 0.22+ | Python 插件和上下文引擎 | `tokenwise learn` |

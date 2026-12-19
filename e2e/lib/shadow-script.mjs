@@ -30,7 +30,8 @@ export function shadowScript(commands = seqCommands()) {
   const respond = request => {
     const last = request.messages.at(-1)
     const lastText = textOf(last?.content)
-    if (/compaction engine|summar/i.test(lastText) && last?.role === 'user' && turns > 0 || !Array.isArray(request.tools) || request.tools.length === 0) {
+    // DSH 0.3 also mentions "summaries" in its normal post-compaction reminder.
+    if (/compaction engine|context checkpoint compaction/i.test(lastText) && last?.role === 'user' && turns > 0 || !Array.isArray(request.tools) || request.tools.length === 0) {
       state.summaries++
       return { content: SUMMARY }
     }
