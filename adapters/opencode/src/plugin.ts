@@ -106,7 +106,11 @@ export function createTokenWise(options: TokenWiseOpenCodeOptions = {}): (input:
         const readSession = (sessionId: string) => readJournals(dirs, { host: HOST, sessionId })
         if (v2Session) {
           try {
-            await v2Session.hook('context', contextV2(engine, loaded.config.economy.minimumSavedTokens, readSession))
+            // OpenCode rebuilds the transcript for its summarizer. Share the journal
+            // cache, but check which reads remain visible in each request independently.
+            const transform = contextV2(engine, loaded.config.economy.minimumSavedTokens, readSession)
+            await v2Session.hook('context', transform)
+            if (shadow?.mode === 'apply') await v2Session.hook('compaction', transform)
           } catch (error) { options.onError?.(error) } // Keep tool output filtering if this hook is unavailable.
         }
         const shadowTransform = hooks['experimental.chat.messages.transform']

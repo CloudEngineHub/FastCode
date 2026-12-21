@@ -78,10 +78,10 @@ describe('OpenCode 2: read results in the model request', () => {
       { role: 'tool', content: [{ ...tool, type: 'tool-result', result: { type, value } }] },
     ]
   }
-  async function setup(home: string, mode = 'apply') {
+  async function setup(home: string, mode = 'apply', hook = 'context', compaction = 'apply') {
     let transform: ((event: RequestContext) => void) | undefined
-    await createTokenWise({ env: { TOKENWISE_HOME: home, TOKENWISE_OUTPUT: mode } })({
-      directory: temp(), v2Session: { async hook(name, callback) { expect(name).toBe('context'); transform = callback } },
+    await createTokenWise({ env: { TOKENWISE_HOME: home, TOKENWISE_OUTPUT: mode, TOKENWISE_COMPACTION: compaction } })({
+      directory: temp(), v2Session: { async hook(name, callback) { if (name === hook) transform = callback } },
     })
     return transform
   }
@@ -104,6 +104,21 @@ describe('OpenCode 2: read results in the model request', () => {
     const row = rows[0]!
     if (row.type !== 'economy/decision' || row.outcome !== 'projected' || !row.raw?.stored) throw Error('Missing original')
     expect(new FileArtifactStore(home).read(row.raw.sha256)).toBe(text)
+  })
+
+  it('checks the compaction span independently and leaves the host summary in control', async () => {
+    const home = temp()
+    const compact = (await setup(home, 'apply', 'compaction'))!
+    const messages = [...pair('a'), ...pair('b')]
+    const event = { sessionID: 's', messages }
+    compact(event)
+    expect(values(event)).toEqual([text, expect.stringContaining('[TokenWise: a.ts')])
+    expect(event).not.toHaveProperty('result')
+    const recent = { sessionID: 's', messages: messages.slice(2) }
+    compact(recent)
+    expect(values(recent)).toEqual([text])
+    expect(await setup(home, 'apply', 'compaction', 'off')).toBeUndefined()
+    expect(await setup(home, 'off', 'compaction')).toBeUndefined()
   })
 
   it('requires a matching call, range and successful text in the same request', async () => {

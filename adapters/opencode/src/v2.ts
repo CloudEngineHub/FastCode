@@ -23,7 +23,7 @@ export interface ToolEvent {
 }
 export interface Context {
   location: { directory: string }
-  session?: { hook(name: 'context', callback: (event: RequestContext) => void): Promise<unknown> }
+  session?: { hook(name: 'context' | 'compaction', callback: (event: RequestContext) => void): Promise<unknown> }
   tool: { hook(name: 'execute.after', callback: (event: ToolEvent) => Promise<void>): Promise<unknown> }
 }
 
