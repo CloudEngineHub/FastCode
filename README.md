@@ -20,13 +20,14 @@
 
 ## 📰 News
 
+- **2026-12-25** 🗺️ **Lean** finds reusable code by keyword and shows where it lives.
 - **2026-12-24** 🔎 **Recall** can jump to the last match in a long log.
 - **2026-12-21** 🗜️ **OpenCode** trims repeated file content before summarizing a session.
-- **2026-12-21** 📄 **OpenCode** deduplicates equivalent reads even when the line limit is omitted.
 
 <details>
 <summary>Earlier news</summary>
 
+- **2026-12-21** 📄 **OpenCode** deduplicates equivalent reads even when the line limit is omitted.
 - **2026-12-21** 🗺️ **Lean** now shows reusable functions that the code map previously missed.
 - **2026-12-19** 🔌 **OpenCode 2 and DeepSeek Harness** — OpenCode 2 now gets shorter shell and search results and fewer repeated file reads. DeepSeek Harness 0.3.0-rc.2 and 0.3.0-rc.3 are now supported.
 - **2026-12-17** 📄 **Fewer repeated file reads on pi and OpenCode** — A reread from line 1 now counts as a repeat whether or not the agent passes `offset: 1`, so an unchanged file still in context goes as a one-line note instead of the whole text. Changed files come back in full.
@@ -236,6 +237,7 @@ Every agent also gets the `tokenwise` skill: `/tokenwise`, `$tokenwise` in Codex
 | `tokenwise preview "<command>"` | a recorded output of that command: the original and what the model reads |
 | `tokenwise learn --learner L`, `learn status\|cancel` | start learning in the background, follow it, stop it |
 | `tokenwise rules [list\|off\|on\|rollback]` | the learned rules |
+| `tokenwise lean find <keywords>` | show up to ten matching symbols and files from the local code map |
 | `tokenwise filters` | every built-in rule and what it guarantees to keep |
 | `tokenwise recall <id>` | read a set-aside original back |
 | `tokenwise recall <id> --query TEXT --last` | find the last match in stored output, preferring exact case |

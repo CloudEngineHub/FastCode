@@ -36,5 +36,5 @@ export type {
 } from './learning.ts'
 export { checkup, currentTeach, dropTeach, keepTeach, noisyCommands, preview, startTeach } from './teach.ts'
 export type { Checkup, NoisyCommand, Preview, PreviewExample, TeachKeep, TeachStart, TeachState } from './teach.ts'
-export { codeMap, leanContext, leanForSystem, leanStart, LEAN_RULES } from './lean.ts'
+export { codeMap, findSymbols, leanContext, leanForSystem, leanStart, LEAN_RULES } from './lean.ts'
 export type { LeanEvent } from './lean.ts'

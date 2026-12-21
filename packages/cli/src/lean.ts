@@ -1,4 +1,4 @@
-import { leanStart } from '@tokenwise/mechanisms'
+import { findSymbols, leanStart } from '@tokenwise/mechanisms'
 import type { LeanEvent } from '@tokenwise/mechanisms'
 import { writeLeanMode } from '@tokenwise/store'
 import { cliContext } from './context.ts'
@@ -65,7 +65,21 @@ export function withLean(host: string, input: Record<string, unknown>, reply: st
 }
 
 /** `tokenwise lean [on|off|status]`. */
-export function lean(sub: string | undefined): number {
+export function lean(sub: string | undefined, args: string[] = []): number {
+  if (sub === 'find') {
+    const query = args.join(' ').trim()
+    if (!query || args.some(arg => arg.startsWith('-'))) {
+      process.stderr.write('Usage: tokenwise lean find <keywords>\n')
+      return 2
+    }
+    const matches = findSymbols(process.cwd(), query)
+    if (!matches.length) {
+      process.stderr.write('No matching symbols in the Lean map. Try fewer terms or search the source.\n')
+      return 1
+    }
+    process.stdout.write(matches.join('\n') + '\n')
+    return 0
+  }
   const context = cliContext({ cwd: process.cwd() })
   if (sub === 'on' || sub === 'off') {
     const writable = context.writable()
@@ -79,7 +93,7 @@ export function lean(sub: string | undefined): number {
       : 'Lean is off: conversations start without its rules and map.\n')
     return 0
   }
-  if (sub !== undefined && sub !== 'status') { process.stderr.write('tokenwise lean: use on, off or status\n'); return 2 }
+  if (sub !== undefined && sub !== 'status') { process.stderr.write('tokenwise lean: use on, off, status or find\n'); return 2 }
   const config = cliContext({ cwd: process.cwd() }).loaded.config.lean
   process.stdout.write(config.mode === 'apply'
     ? `Lean is on${config.map ? '' : ' (rules only, no codebase map)'}. Turn it off: tokenwise lean off\n`

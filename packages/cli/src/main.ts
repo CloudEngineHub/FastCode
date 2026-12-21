@@ -57,6 +57,7 @@ Usage:
   tokenwise preview "<command>" [--json]  a recorded output of that command: the original and what the model reads now
   tokenwise rules [list|show|path|off|on|rollback] [--json]
                                    learned rules: what is adopted, switch off, go back
+  tokenwise lean find <keywords>         find up to ten matching symbols and source paths in the current project
   tokenwise lean [on|off|status]          Lean: start each conversation with rules for writing the least code and a map of the codebase
   tokenwise recall <observation_id> | --command C [--query Q [--last] | --line N] [--original] [--session S]
                                    read a stored result; --last selects the final matching line
@@ -224,7 +225,7 @@ async function dispatch(command: string | undefined, rest: string[]): Promise<nu
       return learnStart(values.learner)
     }
     case 'rules': return rules(rest.find(arg => !arg.startsWith('-')), rest.includes('--json'))
-    case 'lean': return lean(rest[0])
+    case 'lean': return lean(rest[0], rest.slice(1))
     case 'checkup': return checkupCommand(rest.includes('--json'))
     case 'preview': return previewCommand(rest.filter(arg => arg !== '--json').join(' ').trim() || undefined, rest.includes('--json'))
     case 'teach': {

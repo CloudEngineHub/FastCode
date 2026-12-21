@@ -85,16 +85,10 @@ function namesIn(file: string, text: string): string[] {
   return names
 }
 
-/**
- * One line per folder of the names its source files define or export, shared
- * folders (components, utils, services, models) first, within `budget`
- * characters. Tests, vendored and generated code are left out, and a name
- * listed once is not listed again. Empty when nothing is found.
- */
-export function codeMap(root: string, budget = 1500, now: () => number = Date.now): string {
+function sourceSymbols(root: string, now: () => number) {
   // An agent started in the home directory or at the root is in no project: there is nothing of its own to map.
   const where = resolve(root)
-  if (where === resolve(homedir()) || where === parse(where).root) return ''
+  if (where === resolve(homedir()) || where === parse(where).root) return []
   const deadline = now() + MAP_MILLISECONDS
   const sources = sourceFiles(root).filter(file => SOURCE.test(file) && !SKIP_DIR.test(file))
   // A folder whose source files are mostly generated (an OpenAPI client: `sdk.gen.ts`, `types.gen.ts`, an index
@@ -110,7 +104,7 @@ export function codeMap(root: string, budget = 1500, now: () => number = Date.no
     .slice(0, MAX_FILES)
     .sort((a, b) => Number(SHARED.test(dirname(b))) - Number(SHARED.test(dirname(a)))
       || a.split('/').length - b.split('/').length || a.localeCompare(b))
-  const found: { folder: string; names: string[] }[] = []
+  const found: { file: string; folder: string; names: string[] }[] = []
   for (const file of files) {
     if (now() > deadline) break
     let text: string
@@ -122,13 +116,41 @@ export function codeMap(root: string, budget = 1500, now: () => number = Date.no
     count(file, marked)
     if (marked) continue
     const names = namesIn(file, text)
-    if (names.length) found.push({ folder: dirname(file), names })
+    if (names.length) found.push({ file, folder: dirname(file), names })
   }
   // At least two: a folder whose one file is a generated route table (`src/routeTree.gen.ts`) is the app's own source.
   const generated = [...perFolder].filter(([, entry]) => entry.generated >= 2 && entry.generated * 2 > entry.files).map(([folder]) => folder)
   const isGenerated = (folder: string) => generated.some(dir => folder === dir || folder.startsWith(`${dir}/`))
+  return found.filter(entry => !isGenerated(entry.folder))
+}
+
+/** Search the same bounded source set as the startup map, before its per-folder
+ * cutoff. Prefer symbols matching the query over matches in path names. */
+export function findSymbols(root: string, query: string): string[] {
+  const terms = [...new Set(query.toLowerCase().trim().split(/\s+/u).filter(Boolean))]
+  if (!terms.length) return []
+  const matches: { name: string; file: string; score: number }[] = []
+  for (const { file, names } of sourceSymbols(root, Date.now)) {
+    const path = file.toLowerCase()
+    for (const name of names) {
+      const symbol = name.toLowerCase()
+      if (!terms.every(term => symbol.includes(term) || path.includes(term))) continue
+      const score = terms.reduce((n, term) => n + (symbol === term ? 3 : symbol.includes(term) ? 1 : 0), 0)
+      matches.push({ name, file, score })
+    }
+  }
+  return matches.sort((a, b) => b.score - a.score).slice(0, 10).map(({ file, name }) => `${file}  ${name}`)
+}
+
+/**
+ * One line per folder of the names its source files define or export, shared
+ * folders (components, utils, services, models) first, within `budget`
+ * characters. Tests, vendored and generated code are left out, and a name
+ * listed once is not listed again. Empty when nothing is found.
+ */
+export function codeMap(root: string, budget = 1500, now: () => number = Date.now): string {
   const folders = new Map<string, string[][]>()
-  for (const { folder, names } of found) if (!isGenerated(folder)) folders.set(folder, [...folders.get(folder) ?? [], names])
+  for (const { folder, names } of sourceSymbols(root, now)) folders.set(folder, [...folders.get(folder) ?? [], names])
   const listed = new Set<string>()
   const lines: string[] = []
   let used = 0, left = 0

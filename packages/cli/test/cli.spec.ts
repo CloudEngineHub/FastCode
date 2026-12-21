@@ -214,3 +214,14 @@ describe('tokenwise recall --last', () => {
     expect(tokenwise([...args, '--query', 'ERROR', '--session', 'other'], { home }).status).toBe(1)
   }, 30_000)
 })
+
+describe('tokenwise lean find', () => {
+  it('shows matching symbols and source files only, with distinct missing-query and no-hit statuses', () => {
+    const cwd = project()
+    writeFileSync(join(cwd, 'src', 'money.ts'), 'export function formatInvoiceCents() { return 12345 }\n')
+    const args = ['lean', 'find']
+    expect(tokenwise(args, { cwd }).status).toBe(2)
+    expect(tokenwise([...args, 'unknown'], { cwd }).status).toBe(1)
+    expect(tokenwise([...args, 'invoice', 'cents'], { cwd }).out.trim()).toBe('src/money.ts  formatInvoiceCents')
+  }, 30_000)
+})
