@@ -1,6 +1,7 @@
 import { collectSubagents, formatTokens, overheadOf, summarizeEconomy, summarizeShadow } from '@tokenwise/mechanisms'
 import type { EconomySummary, ShadowSummary } from '@tokenwise/mechanisms'
 import type { JournalRecord } from '@tokenwise/protocol'
+import { formatRepeats, repeatReport } from './repeats.ts'
 import { cliContext } from './context.ts'
 
 /** `overhead`: what TokenWise itself put in front of the model (`overheadOf`), said with what it saved net of it. */
@@ -41,7 +42,7 @@ export function formatShadow(summary: ShadowSummary): string {
   return lines.join('\n') + '\n'
 }
 
-export function report(options: { host?: string; session?: string; json?: boolean }): number {
+export function report(options: { host?: string; session?: string; json?: boolean; repeats?: boolean }): number {
   const context = cliContext()
   const host = options.host === undefined ? {} : { host: options.host }
   // A session includes the subagent sessions it started. With a host each session is one file;
@@ -59,6 +60,11 @@ export function report(options: { host?: string; session?: string; json?: boolea
   const records = options.session === undefined ? context.readJournal(host) : read(options.session)
   const subagents = options.session === undefined ? undefined : collectSubagents(read, options.session)
   const all = subagents ? [...records, ...subagents.records] : records
+  if (options.repeats) {
+    const results = repeatReport(all)
+    process.stdout.write(options.json ? JSON.stringify(results, null, 2) + '\n' : formatRepeats(results))
+    return 0
+  }
   const summary = summarizeEconomy(all)
   const shadow = summarizeShadow(all)
   const overhead = overheadOf(all)

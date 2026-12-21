@@ -38,8 +38,8 @@ Usage:
                                    what TokenWise saved you, in the terminal (English; --lang zh for Chinese)
   tokenwise dashboard [--port N] [--no-open]
                                    the same, as a page in your browser that updates as it saves
-  tokenwise report [--host H] [--session S] [--json]
-                                   the detailed numbers behind saved, per session or agent
+  tokenwise report [--host H] [--session S] [--json] [--repeats]
+                                   per-session or agent totals, or --repeats for identical unfiltered outputs
   tokenwise filters [--json]              list output filters and what each preserves
   tokenwise show <sha256>                 print a saved original output
   tokenwise gc [--days N]                 delete saved originals older than N days
@@ -151,8 +151,8 @@ async function dispatch(command: string | undefined, rest: string[]): Promise<nu
       return dashboard({ ...port === undefined ? {} : { port }, open: values['no-open'] !== true })
     }
     case 'report': {
-      const { values } = parseArgs({ args: rest, options: { host: { type: 'string' }, session: { type: 'string' }, json: { type: 'boolean' } } })
-      return report({ ...values.host === undefined ? {} : { host: values.host }, ...values.session === undefined ? {} : { session: values.session }, json: values.json === true })
+      const { values } = parseArgs({ args: rest, options: { host: { type: 'string' }, session: { type: 'string' }, json: { type: 'boolean' }, repeats: { type: 'boolean' } } })
+      return report({ repeats: values.repeats === true, ...values.host === undefined ? {} : { host: values.host }, ...values.session === undefined ? {} : { session: values.session }, json: values.json === true })
     }
     case 'filters': {
       const coverage = economyCoverage()

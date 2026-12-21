@@ -20,13 +20,14 @@
 
 ## 📰 最新动态
 
+- **2026-12-26** 📊 **用量报告** 新增重复输出统计，帮助定位高消耗工具。
 - **2026-12-25** 🗺️ **Lean** 支持按关键词查找可复用代码和所在文件。
 - **2026-12-24** 🔎 **日志召回** 支持直接定位最后一次匹配。
-- **2026-12-21** 🗜️ **OpenCode** 生成会话摘要前，自动精简重复的文件内容。
 
 <details>
 <summary>更早的动态</summary>
 
+- **2026-12-21** 🗜️ **OpenCode** 生成会话摘要前，自动精简重复的文件内容。
 - **2026-12-21** 📄 **OpenCode** 省略默认行数上限时，也能识别重复读取。
 - **2026-12-21** 🗺️ **Lean** 修复了代码地图遗漏可复用函数的问题。
 - **2026-12-19** 🔌 **适配 OpenCode 2 和 DeepSeek Harness 新版** — OpenCode 2 现支持精简命令和搜索结果、去重文件读取。DeepSeek Harness 新增支持 0.3.0-rc.2 和 0.3.0-rc.3。
@@ -230,6 +231,7 @@ tokenwise run -c 'cargo test'
 | `tokenwise saved [--month\|--all]` | 在终端里用像素存钱罐显示 TokenWise 帮你省了多少（`--json` 输出数字） |
 | `tokenwise dashboard [--port N] [--no-open]` | 在浏览器里显示同一个存钱罐，省下的越多装得越满 |
 | `tokenwise report [--host H] [--session S]` | `saved` 背后的详细数据，按会话或 agent 列出，用于排查问题 |
+| `tokenwise report --repeats [--json]` | 按预估 Token 数统计同一会话内原样返回的重复输出，不展示命令或原文 |
 | `tokenwise checkup` | 它精简了什么、学到的规则、还值得教它的命令 |
 | `tokenwise teach "<命令>"`、`teach check\|preview\|keep\|drop` | 在你自己的 agent 里教它处理一条命令 |
 | `tokenwise preview "<命令>"` | 这条命令的一次真实输出：原文和模型实际读到的内容 |

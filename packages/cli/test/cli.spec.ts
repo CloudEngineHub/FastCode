@@ -225,3 +225,27 @@ describe('tokenwise lean find', () => {
     expect(tokenwise([...args, 'invoice', 'cents'], { cwd }).out.trim()).toBe('src/money.ts  formatInvoiceCents')
   }, 30_000)
 })
+
+describe('tokenwise report --repeats', () => {
+  it('counts only distinct repeated calls within a host and session and keeps raw data private', () => {
+    const home = temp()
+    const root = join(home, 'journal', 'shell')
+    mkdirSync(root, { recursive: true })
+    const base = { schemaVersion: 1, type: 'economy/decision', host: 'shell', sessionId: 'private-session',
+      command: 'cat private-file', tool: 'bash', exitCode: 0, outcome: 'passed', raw: { sha256: 'a'.repeat(64), tokens: 300 } }
+    const variants = [{}, {}, { callId: '1' }, { exitCode: 1 }, { command: 'cat different-file' }, { host: 'other' },
+      { sessionId: 'another' }, { sessionId: null }, { sessionId: null }, { outcome: 'projected' }, { outcome: 'failed-open' },
+      { layout: { interrupted: true } }, { layout: { truncated: true } }, { raw: { sha256: 'b'.repeat(64), tokens: 300 } },
+      { command: 'private-tool private-argument' }, { command: 'private-tool private-argument' }]
+    writeFileSync(join(root, 'private-session.jsonl'), variants.map((v, i) => JSON.stringify({ ...base, callId: String(i), ...v })).join('\n'))
+    const args = ['report', '--repeats']
+    const result = tokenwise([...args, '--json'], { home })
+    expect(result.status).toBe(0)
+    expect(JSON.parse(result.out)).toMatchObject({ repeats: 2, repeatedTokens: 600,
+      byCategory: [{ category: 'cat', repeats: 1 }, { category: 'other shell', repeats: 1 }] })
+    const plain = tokenwise(args, { home }).out
+    expect(plain).toContain('~600 tokens')
+    expect(plain + result.out).not.toMatch(/private|aaaaaaaa/)
+    expect(JSON.parse(tokenwise([...args, '--host', 'other', '--json'], { home }).out).repeats).toBe(0)
+  }, 30_000)
+})

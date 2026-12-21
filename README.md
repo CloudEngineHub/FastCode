@@ -20,13 +20,14 @@
 
 ## 📰 News
 
+- **2026-12-26** 📊 **Reports** show which tools repeatedly return the same output.
 - **2026-12-25** 🗺️ **Lean** finds reusable code by keyword and shows where it lives.
 - **2026-12-24** 🔎 **Recall** can jump to the last match in a long log.
-- **2026-12-21** 🗜️ **OpenCode** trims repeated file content before summarizing a session.
 
 <details>
 <summary>Earlier news</summary>
 
+- **2026-12-21** 🗜️ **OpenCode** trims repeated file content before summarizing a session.
 - **2026-12-21** 📄 **OpenCode** deduplicates equivalent reads even when the line limit is omitted.
 - **2026-12-21** 🗺️ **Lean** now shows reusable functions that the code map previously missed.
 - **2026-12-19** 🔌 **OpenCode 2 and DeepSeek Harness** — OpenCode 2 now gets shorter shell and search results and fewer repeated file reads. DeepSeek Harness 0.3.0-rc.2 and 0.3.0-rc.3 are now supported.
@@ -232,6 +233,7 @@ Every agent also gets the `tokenwise` skill: `/tokenwise`, `$tokenwise` in Codex
 | `tokenwise saved [--month\|--all]` | what TokenWise saved you, as a pixel jar in the terminal (`--json` for the numbers) |
 | `tokenwise dashboard [--port N] [--no-open]` | the same jar as a page in your browser, filling as it saves |
 | `tokenwise report [--host H] [--session S]` | the detailed numbers behind `saved`, per session or agent, for troubleshooting |
+| `tokenwise report --repeats [--json]` | rank identical unfiltered outputs within each session by estimated tokens, without exposing commands or contents |
 | `tokenwise checkup` | what it shortens, its learned rules, and the commands worth teaching it |
 | `tokenwise teach "<command>"`, `teach check\|preview\|keep\|drop` | teach it one command from your own agent |
 | `tokenwise preview "<command>"` | a recorded output of that command: the original and what the model reads |
