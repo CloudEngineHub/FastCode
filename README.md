@@ -20,8 +20,8 @@
 
 ## 📰 News
 
-- **2026-12-21** 🗜️ **Less repeated text during OpenCode compaction** — When the original read is still in the transcript sent for summarization, TokenWise can replace an identical reread with a one-line note. Changed text stays in full.
-- **2026-12-21** 📄 **Fewer duplicate reads in OpenCode 2.6.6** — Reading the same lines twice now qualifies for deduplication even if only one call sets the default `limit: 2000`. [See the replay results](CHANGELOG.md#unreleased).
+- **2026-12-21** 🗜️ **OpenCode** trims repeated file content before summarizing a session.
+- **2026-12-21** 📄 **OpenCode** deduplicates equivalent reads even when the line limit is omitted.
 - **2026-12-19** 🔌 **OpenCode 2 and DeepSeek Harness** — OpenCode 2 now gets shorter shell and search results and fewer repeated file reads. DeepSeek Harness 0.3.0-rc.2 and 0.3.0-rc.3 are now supported.
 
 <details>
