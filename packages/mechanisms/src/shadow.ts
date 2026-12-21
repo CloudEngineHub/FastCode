@@ -447,6 +447,8 @@ export interface RecallArguments {
   /** Instead of an ID: a command run in this conversation whose output TokenWise kept, as it was run; its latest output. */
   readonly command?: unknown
   readonly query?: unknown
+  /** CLI opt-in. Match the final occurrence, still preferring exact case. */
+  readonly last?: boolean
   /** 1-based line to centre the window on, instead of a query. */
   readonly line?: unknown
   readonly original?: unknown
@@ -524,7 +526,7 @@ function readReference(reference: ShadowReference, args: RecallArguments, option
   let line = typeof args.line === 'number' ? args.line : typeof args.line === 'string' && /^\s*\d+\s*$/u.test(args.line) ? Number(args.line) : undefined
   // A small result comes back whole, unless a line is asked for: then numbered, so it need not be counted out.
   if (bytes(text) <= (options.wholeBytes ?? windowBytes) && line === undefined && !query) return { ok: true, text, complete: true }
-  if (bytes(text) <= windowBytes && line === undefined) return { ok: true, text, complete: true }
+  if (bytes(text) <= windowBytes && line === undefined && !args.last) return { ok: true, text, complete: true }
   const lines = text.split('\n')
   // A line that is no number is a mistake to report, not a request for the start.
   if (line === undefined && args.line !== undefined && args.line !== null && args.line !== '') {
@@ -537,11 +539,17 @@ function readReference(reference: ShadowReference, args: RecallArguments, option
   }
   // The exact string first; then the same ignoring case (models ask for "archived" where the text says "Archived").
   const folded = query.toLowerCase()
-  const exact = line !== undefined ? -1 : lines.findIndex(item => item.includes(query))
-  const caseless = exact >= 0 || line !== undefined ? exact : lines.findIndex(item => item.toLowerCase().includes(folded))
-  const matchAt = (whole: string) => exact >= 0 ? whole.indexOf(query) : whole.toLowerCase().indexOf(folded)
+  const find = (matches: (item: string) => boolean) => args.last ? lines.findLastIndex(matches) : lines.findIndex(matches)
+  const exact = line !== undefined ? -1 : find(item => item.includes(query))
+  const caseless = exact >= 0 || line !== undefined ? exact : find(item => item.toLowerCase().includes(folded))
+  const matchAt = (whole: string) => {
+    const source = exact >= 0 ? whole : whole.toLowerCase()
+    const needle = exact >= 0 ? query : folded
+    return args.last ? source.lastIndexOf(needle) : source.indexOf(needle)
+  }
   const hit = line !== undefined ? line - 1 : caseless
   if (hit < 0) return { ok: false, error: `${JSON.stringify(query)} does not occur in ${id}; try a shorter exact string, or a line number` }
+  if (args.last && line === undefined && bytes(text) <= windowBytes) return { ok: true, text, complete: true }
   // Grow the window around the match one line at a time, alternating sides.
   // Numbered lines carry 8 more bytes each (marker, number, tab).
   const extra = line === undefined ? 0 : 8

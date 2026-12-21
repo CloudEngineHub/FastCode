@@ -137,6 +137,7 @@ export interface RecallOptions {
   /** Instead of an ID: a command whose output TokenWise shortened. */
   readonly command?: string
   readonly query?: string
+  readonly last?: boolean
   readonly line?: string
   readonly original?: boolean
   readonly host?: string
@@ -149,7 +150,7 @@ export function recall(options: RecallOptions): number {
   const context = cliContext()
   const writable = context.writable()
   const result = recallFromJournal({
-    observation_id: options.id, ...options.command === undefined ? {} : { command: options.command }, ...options.query === undefined ? {} : { query: options.query },
+    observation_id: options.id, ...options.last ? { last: true } : {}, ...options.command === undefined ? {} : { command: options.command }, ...options.query === undefined ? {} : { query: options.query },
     ...options.line === undefined ? {} : { line: options.line }, ...options.original ? { original: true } : {},
   }, {
     // Without --host (an agent's shell ran it), the recall is journaled with the conversation it came from.
@@ -157,8 +158,8 @@ export function recall(options: RecallOptions): number {
     // A model in a shell sees this; CodeBuddy's mod passes its tool's result through `--host`, where the tool's parameters say how.
     ...options.host === undefined ? { via: 'command' as const } : {},
     artifacts: { save: () => { throw new Error('read only') }, read: hash => context.readArtifact(hash) },
-    read: sessionId => context.readJournal({ sessionId }),
-    readAll: () => context.readJournal({}),
+    read: sessionId => context.readJournal({ sessionId, ...options.last && options.host ? { host: options.host } : {} }),
+    ...options.last && options.session !== undefined ? {} : { readAll: () => context.readJournal(options.last && options.host ? { host: options.host } : {}) },
     ...writable ? { journal: writable.journal } : {},
   })
   process.stdout.write(result.text.endsWith('\n') ? result.text : result.text + '\n')

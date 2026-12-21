@@ -20,13 +20,14 @@
 
 ## 📰 News
 
+- **2026-12-22** 🔎 **Recall** can jump to the last match in a long log.
 - **2026-12-21** 🗜️ **OpenCode** trims repeated file content before summarizing a session.
 - **2026-12-21** 📄 **OpenCode** deduplicates equivalent reads even when the line limit is omitted.
-- **2026-12-21** 🗺️ **Lean** now shows reusable functions that the code map previously missed.
 
 <details>
 <summary>Earlier news</summary>
 
+- **2026-12-21** 🗺️ **Lean** now shows reusable functions that the code map previously missed.
 - **2026-12-19** 🔌 **OpenCode 2 and DeepSeek Harness** — OpenCode 2 now gets shorter shell and search results and fewer repeated file reads. DeepSeek Harness 0.3.0-rc.2 and 0.3.0-rc.3 are now supported.
 - **2026-12-17** 📄 **Fewer repeated file reads on pi and OpenCode** — A reread from line 1 now counts as a repeat whether or not the agent passes `offset: 1`, so an unchanged file still in context goes as a one-line note instead of the whole text. Changed files come back in full.
 - **2026-12-15** 🔎 **Shorter Vitest recalls** — Looking up a failed test by name now returns less unrelated output. In [one example](CHANGELOG.md#unreleased), 294 lines became 221 with all six matching failures intact.
@@ -237,6 +238,7 @@ Every agent also gets the `tokenwise` skill: `/tokenwise`, `$tokenwise` in Codex
 | `tokenwise rules [list\|off\|on\|rollback]` | the learned rules |
 | `tokenwise filters` | every built-in rule and what it guarantees to keep |
 | `tokenwise recall <id>` | read a set-aside original back |
+| `tokenwise recall <id> --query TEXT --last` | find the last match in stored output, preferring exact case |
 | `tokenwise run -c '<command>'` | run any command through TokenWise |
 | `tokenwise doctor [--probe]` | whether TokenWise works in each of your agents (`--probe`: each runs one command to prove it), configuration, what each agent supports |
 

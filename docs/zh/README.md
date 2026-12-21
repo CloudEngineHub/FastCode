@@ -20,13 +20,14 @@
 
 ## 📰 最新动态
 
+- **2026-12-22** 🔎 **日志召回** 支持直接定位最后一次匹配。
 - **2026-12-21** 🗜️ **OpenCode** 生成会话摘要前，自动精简重复的文件内容。
 - **2026-12-21** 📄 **OpenCode** 省略默认行数上限时，也能识别重复读取。
-- **2026-12-21** 🗺️ **Lean** 修复了代码地图遗漏可复用函数的问题。
 
 <details>
 <summary>更早的动态</summary>
 
+- **2026-12-21** 🗺️ **Lean** 修复了代码地图遗漏可复用函数的问题。
 - **2026-12-19** 🔌 **适配 OpenCode 2 和 DeepSeek Harness 新版** — OpenCode 2 现支持精简命令和搜索结果、去重文件读取。DeepSeek Harness 新增支持 0.3.0-rc.2 和 0.3.0-rc.3。
 - **2026-12-17** 📄 **pi 和 OpenCode 少发重复读取** — 从第 1 行重读文件时，不管 agent 有没有写 `offset: 1`，现在都算作重复读取：文件没变、原文仍在上下文里，就只发一行提示，不再重发全文。文件改过则照常返回全文。
 - **2026-12-15** 🔎 **Vitest 召回更精简** — 按测试名查找报错时，TokenWise 会裁掉无关的日志。[示例](../../CHANGELOG.md#unreleased)中，返回内容从 294 行减到 221 行，6 条同名测试的失败记录全部保留。
@@ -235,6 +236,7 @@ tokenwise run -c 'cargo test'
 | `tokenwise rules [list\|off\|on\|rollback]` | 学到的规则 |
 | `tokenwise filters` | 所有内置规则，以及各自保证保留什么 |
 | `tokenwise recall <id>` | 取回暂放的原文 |
+| `tokenwise recall <id> --query TEXT --last` | 定位原文中最后一次匹配，优先区分大小写 |
 | `tokenwise run -c '<命令>'` | 让任何命令经过 TokenWise |
 | `tokenwise doctor [--probe]` | 每个 agent 里 TokenWise 是否在工作（`--probe`：让每个 agent 跑一条命令来证明），配置，以及每个 agent 支持哪些功能 |
 

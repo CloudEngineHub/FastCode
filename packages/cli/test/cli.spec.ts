@@ -200,3 +200,17 @@ describe('tokenwise doctor', () => {
     expect(doctor.config.problems).toEqual([])
   })
 })
+
+describe('tokenwise recall --last', () => {
+  it('finds the latest error without rerunning a command or reading another session', () => {
+    const home = temp(), cwd = temp()
+    writeFileSync(join(cwd, 'build.log'), 'ERROR early\n' + 'progress\n'.repeat(3000) + 'ERROR final\n')
+    const command = 'cat build.log'
+    expect(tokenwise(['run', '--session', 's', '-c', command], { home, cwd }).status).toBe(0)
+    rmSync(join(cwd, 'build.log'))
+    const args = ['recall', '--command', command, '--last']
+    expect(tokenwise(args, { home }).status).toBe(2)
+    expect(tokenwise([...args, '--query', 'ERROR', '--session', 's'], { home }).out).toContain('ERROR final')
+    expect(tokenwise([...args, '--query', 'ERROR', '--session', 'other'], { home }).status).toBe(1)
+  }, 30_000)
+})

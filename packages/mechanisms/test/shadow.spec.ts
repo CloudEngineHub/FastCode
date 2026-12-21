@@ -198,6 +198,19 @@ describe('recall', () => {
     return { artifacts, big, reference: plan.references[0]!, lookup: (id: string) => index.get(id) }
   }
 
+  it('can select the final exact or case-folded hit, including on one long line', () => {
+    const artifacts = new MemoryArtifacts()
+    for (const gap of ['detail\n'.repeat(2000), 'x'.repeat(12000)]) {
+      const ref = externalizeCut('ERROR early' + gap + 'ERROR final\nerror other', { artifacts, tool: 'bash' })!
+      const lookup = () => ref
+      const query = (q: string, last = false) => recallObservation({ observation_id: ref.id, query: q, last }, { lookup, artifacts })
+      expect(query('ERROR')).toMatchObject({ ok: true, text: expect.stringContaining('early') })
+      expect(query('ERROR', true)).toMatchObject({ ok: true, text: expect.stringContaining('ERROR final') })
+      expect(query('eRrOr', true)).toMatchObject({ ok: true, text: expect.stringContaining('error other') })
+      expect(query('absent', true).ok).toBe(false)
+    }
+  })
+
   it('returns small results whole and a bounded window of a large one around the query', () => {
     const { artifacts, big, reference, lookup } = setup()
     // Neither a line nor a query: the first window, numbered from line 1.

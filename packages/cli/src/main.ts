@@ -58,8 +58,8 @@ Usage:
   tokenwise rules [list|show|path|off|on|rollback] [--json]
                                    learned rules: what is adopted, switch off, go back
   tokenwise lean [on|off|status]          Lean: start each conversation with rules for writing the least code and a map of the codebase
-  tokenwise recall <observation_id> | --command C [--query Q | --line N] [--original] [--session S]
-                                   read again a tool result LightShadow kept
+  tokenwise recall <observation_id> | --command C [--query Q [--last] | --line N] [--original] [--session S]
+                                   read a stored result; --last selects the final matching line
   tokenwise mcp [--host H] [--session S]  MCP server (stdio) offering the tokenwise_recall tool
   tokenwise shadow instruction|tool|checkpoint|catalog
                                    LightShadow for host adapters (JSON on stdin and stdout)
@@ -233,9 +233,13 @@ async function dispatch(command: string | undefined, rest: string[]): Promise<nu
     }
     case 'recall': {
       const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: {
-        command: { type: 'string' }, query: { type: 'string' }, line: { type: 'string' }, original: { type: 'boolean' }, host: { type: 'string' }, session: { type: 'string' }, call: { type: 'string' },
+        command: { type: 'string' }, query: { type: 'string' }, last: { type: 'boolean' }, line: { type: 'string' }, original: { type: 'boolean' }, host: { type: 'string' }, session: { type: 'string' }, call: { type: 'string' },
       } })
-      return recall({ id: positionals[0], ...values.command === undefined ? {} : { command: values.command }, ...values.query === undefined ? {} : { query: values.query }, ...values.line === undefined ? {} : { line: values.line },
+      if (values.last && (!values.query || values.line !== undefined)) {
+        process.stderr.write('tokenwise recall: --last requires --query and cannot be combined with --line\n')
+        return 2
+      }
+      return recall({ id: positionals[0], last: values.last === true, ...values.command === undefined ? {} : { command: values.command }, ...values.query === undefined ? {} : { query: values.query }, ...values.line === undefined ? {} : { line: values.line },
         original: values.original === true, ...values.host === undefined ? {} : { host: values.host },
         ...values.session === undefined ? {} : { session: values.session }, ...values.call === undefined ? {} : { call: values.call } })
     }
