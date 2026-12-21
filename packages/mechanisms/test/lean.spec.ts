@@ -48,6 +48,17 @@ describe('codeMap', () => {
     expect(map).not.toMatch(/\bmain\b|_private|test_format_cents|ButtonSpec/u)
   })
 
+  it('lets another folder list a name hidden by the first folder’s 30-name cap', () => {
+    const files: Record<string, string> = {}
+    for (let i = 0; i < 30; i++) files[`components/Amount${i}.ts`] = `export function Amount${i}() {}`
+    files['components/index.ts'] = "export { formatMoney } from '../utils/money'"
+    files['utils/money.ts'] = 'export function formatMoney() {}'
+    files['utils/index.ts'] = "export { Amount0 } from '../components/Amount0'"
+    const map = codeMap(repo(files))
+    expect(map).toContain('utils/: formatMoney')
+    expect(map.match(/\bAmount0\b/g)).toHaveLength(1)
+  })
+
   it('stays within its budget, says how many folders it left out, and is empty for a tree with no source', () => {
     const files: Record<string, string> = {}
     for (let i = 0; i < 60; i++) files[`pkg${String(i).padStart(2, '0')}/mod.ts`] = `export function feature${i}Handler() {}\nexport class Feature${i}Store {}\n`
