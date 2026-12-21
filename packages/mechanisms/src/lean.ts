@@ -136,9 +136,10 @@ export function codeMap(root: string, budget = 1500, now: () => number = Date.no
     // A file's first names say what it is; in a folder of many files (a UI kit) one name each.
     const names = [...new Set(perFile.flatMap(list => list.slice(0, perFile.length > 8 ? 1 : 3)))].filter(name => !listed.has(name))
     if (!names.length) continue
-    const line = `${folder === '.' ? '.' : folder}/: ${names.slice(0, 30).join(', ')}${names.length > 30 ? ', ...' : ''}`
+    const visible = names.slice(0, 30)
+    const line = `${folder === '.' ? '.' : folder}/: ${visible.join(', ')}${names.length > 30 ? ', ...' : ''}`
     if (used + line.length > budget) { left++; continue }
-    for (const name of names) listed.add(name)
+    for (const name of visible) listed.add(name)
     lines.push(line)
     used += line.length + 1
   }
