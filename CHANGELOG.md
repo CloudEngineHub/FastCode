@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- OpenCode 2.6.6 now checks for identical reads in the transcript it sends
+  to its summarizer. If the earlier read is missing, the later read stays
+  in full. The same file and range also match when only one call sets
+  the default `limit: 2000`. TokenWise still checks the returned text.
+  In five scripted replays per scenario with a 240-line file, estimated
+  input plus output tokens fell by 5.4% for the compaction case and 7.4%
+  for the default-limit case. A separate replay combining both changes
+  used 33,015 tokens instead of 36,792 (10.3% less). When the file changed
+  between reads, the new value reached the model in full. These estimates
+  cover the test scenarios only.
+
 - pi and OpenCode now treat a read with no `offset` and a read with
   `offset: 1` as the same range when collapsing an unchanged repeat into a
   note. The note replaces a read only when it saves at least
