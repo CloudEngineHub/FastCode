@@ -15,9 +15,10 @@ are still visible in that request. The next read goes through in full.
 OpenCode keeps the original messages. Only shortened reads are journaled
 on V2, once per call even when the session resumes.
 
-On OpenCode 2.6.6, the same check runs on the transcript sent to the
-summarizer. It keeps the first copy present in that transcript and lets
-OpenCode generate its own summary. Turning off compaction in TokenWise
+On OpenCode 2.6.6, omitting the line limit and setting it to the default
+of 2,000 count as the same range. The same check runs on the transcript
+sent to the summarizer. It keeps the first copy present in that transcript
+and lets OpenCode generate its own summary. Turning off compaction in TokenWise
 disables this extra check.
 
 Lean prompts, compaction checkpoints, `tokenwise_recall` and toasts below

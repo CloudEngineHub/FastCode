@@ -121,6 +121,22 @@ describe('OpenCode 2: read results in the model request', () => {
     expect(await setup(home, 'off', 'compaction')).toBeUndefined()
   })
 
+  it('matches the explicit V2 default limit in either order, preserving other limits and changed content', async () => {
+    const transform = (await setup(temp()))!
+    const explicit = pair('a', text, { limit: 2000 })
+    for (const messages of [[...explicit, ...pair('b')], [...pair('b'), ...explicit]]) {
+      const event = { sessionID: 's', messages }
+      transform(event)
+      expect(values(event)).toEqual([text, expect.stringContaining('[TokenWise: a.ts')])
+    }
+    for (const other of [pair('c', text, { limit: 1999 }), pair('c', text + '!'), pair('c', text, { offset: 2 })]) {
+      const messages = [...explicit, ...other]
+      const event = { sessionID: 's', messages }
+      transform(event)
+      expect(event.messages).toBe(messages)
+    }
+  })
+
   it('requires a matching call, range and successful text in the same request', async () => {
     const transform = (await setup(temp()))!
     transform({ sessionID: 'other', messages: pair('a') })

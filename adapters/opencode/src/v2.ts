@@ -112,7 +112,10 @@ export function contextV2(engine: EconomyEngine, minimum: number, read: (session
           calls.delete(id)
           if (!args || result?.type !== 'text' || typeof result.value !== 'string') continue
           const text = result.value
-          const note = repeat(args.path, args, text, sessionID)
+          // OpenCode 2.6.6 defaults to 2,000 lines. Keep the actual arguments
+          // for the journal and still require identical text in this request.
+          const range = args.limit === 2000 ? { offset: args.offset } : args
+          const note = repeat(args.path, range, text, sessionID)
           if (!note || !save(sessionID, id, args, text, note)) continue
           copy ??= [...messages]
           if (copy[i] === message) copy[i] = { ...message, content: [...message.content] }

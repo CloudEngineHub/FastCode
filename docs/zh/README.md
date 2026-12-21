@@ -20,13 +20,14 @@
 
 ## 📰 最新动态
 
+- **2026-12-21** 📄 **OpenCode 2.6.6** — 生成会话摘要时也会精简重复读取，文件有变化时保留新内容。显式指定默认的 2,000 行上限也能去重。
 - **2026-12-19** 🔌 **适配 OpenCode 2 和 DeepSeek Harness 新版** — OpenCode 2 现支持精简命令和搜索结果、去重文件读取。DeepSeek Harness 新增支持 0.3.0-rc.2 和 0.3.0-rc.3。
 - **2026-12-17** 📄 **pi 和 OpenCode 少发重复读取** — 从第 1 行重读文件时，不管 agent 有没有写 `offset: 1`，现在都算作重复读取：文件没变、原文仍在上下文里，就只发一行提示，不再重发全文。文件改过则照常返回全文。
-- **2026-12-15** 🔎 **Vitest 召回更精简** — 按测试名查找报错时，TokenWise 会裁掉无关的日志。[示例](../../CHANGELOG.md#unreleased)中，返回内容从 294 行减到 221 行，6 条同名测试的失败记录全部保留。
 
 <details>
 <summary>更早的动态</summary>
 
+- **2026-12-15** 🔎 **Vitest 召回更精简** — 按测试名查找报错时，TokenWise 会裁掉无关的日志。[示例](../../CHANGELOG.md#unreleased)中，返回内容从 294 行减到 221 行，6 条同名测试的失败记录全部保留。
 - **2026-12-14** ✂️ **Lean：让 agent 少写代码** — 给 agent"用最少的代码做完整件事"的规则，和一份项目已有代码的地图，让它复用现有代码而不是重写。九个 agent 都支持。
 - **2026-12-02** 🎯 **节省按模型的方式计算** — 中日文、emoji 和表格边框按分词器的方式计数，卡片、存钱罐和 `tokenwise report` 的数字更贴近实际账单。
 - **2026-11-30** 🔁 **Copilot CLI 可取回原文，新增 Vitest 支持** — Copilot 能取回任何被精简输出的完整原文；Vitest 测试输出少用约 30% 的 token，失败信息完整保留。
@@ -202,7 +203,7 @@ tokenwise run -c 'cargo test'
 | pi 1.1+ | 进程内；压缩后的上下文由 TokenWise 生成 | `/tokenwise` 面板 |
 | DeepSeek Harness 0.2.x、0.3.0-rc.2、0.3.0-rc.3 | 进程内；压缩后的上下文由 TokenWise 生成 | 插件页 **Learn now** |
 | OpenCode 1.19.x | 进程内；压缩后的上下文由 TokenWise 生成 | `tokenwise learn` |
-| OpenCode 2.6.4 | 支持命令和搜索结果精简、重复读取去重，尚不支持压缩检查点 | — |
+| OpenCode 2.6.4, 2.6.6 | 支持命令和搜索结果精简、重复读取去重，尚不支持压缩检查点 | — |
 | Hermes Agent 0.22+ | Python 插件和上下文引擎 | `tokenwise learn` |
 | Claude Code 2.1+ | hook；目录跟在 Claude 自己的摘要后面 | `/tokenwise:learn` |
 | Codex 0.162+ | hook；目录跟在 Codex 自己的摘要后面 | `$tokenwise learn` |
