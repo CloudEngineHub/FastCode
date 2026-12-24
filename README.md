@@ -20,7 +20,7 @@
 
 ## 📰 News
 
-- **2026-12-22** 🔎 **Recall** can jump to the last match in a long log.
+- **2026-12-24** 🔎 **Recall** can jump to the last match in a long log.
 - **2026-12-21** 🗜️ **OpenCode** trims repeated file content before summarizing a session.
 - **2026-12-21** 📄 **OpenCode** deduplicates equivalent reads even when the line limit is omitted.
 
